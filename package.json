@@ -1,0 +1,22 @@
+{
+  "name": "speak-friend-and-enter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Firefox extension: type a quote, then choose how long you may stay on a distracting site.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "web-ext": "^8.10.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "web-ext lint --source-dir extension",
+    "test:e2e": "node test/e2e/gate.e2e.mjs && node test/e2e/options.e2e.mjs",
+    "test:private": "node test/e2e/private.e2e.mjs",
+    "test:restart": "node test/e2e/restart.e2e.mjs",
+    "screenshots": "node test/e2e/gate.e2e.mjs --screenshots && node test/e2e/options.e2e.mjs --screenshots",
+    "quotes": "node tools/build-quotes.mjs --download"
+  }
+}
