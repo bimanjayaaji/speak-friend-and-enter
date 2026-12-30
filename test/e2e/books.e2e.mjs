@@ -202,6 +202,7 @@ try {
     await visit(YT);
     assert((await sources()) === "Mine" && (await quote()) === "Go outside first.", await quote());
     await b.go(`${base}options/options.html`);
+    await b.until("own quote listed", () => b.run(`return document.querySelectorAll("#quotes button").length === 2`));
     await listIs("");
   });
 

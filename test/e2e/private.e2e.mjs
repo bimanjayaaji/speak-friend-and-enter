@@ -85,6 +85,26 @@ try {
     }
   });
 
+  await check("the theme chosen in a normal window applies to private pages, open or opened later", async () => {
+    const theme = () => b.run(`return [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.documentElement.style.opacity].join("|")`);
+    const expected = { dark: "dark|rgb(18, 26, 23)|", light: "light|rgb(238, 242, 238)|" };
+    for (const [name, system] of [["light", 0], ["dark", 1]]) {
+      await b.chrome(`Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", arguments[0])`, system);
+      await b.use(normal);
+      await b.go(`${base}options/options.html`);
+      await b.until("settings", () => b.run(`return document.querySelector("#themes :checked") !== null`));
+      await b.click(`#themes [value="${name}"]`);
+      await b.use(first);
+      await b.until(`open page in ${name}`, async () => (await theme()) === expected[name]);
+      const gate = await b.url();
+      await b.go("about:blank");
+      await b.until("blank page", async () => (await b.url()) === "about:blank");
+      await b.go(gate);
+      await atGate();
+      await b.until(`new page in ${name}`, async () => (await theme()) === expected[name]);
+    }
+  });
+
   let started;
   await check("a wrong quote is refused, the right one opens the site", async () => {
     await b.until("quote", () => b.run(`return document.querySelector("#typing")?.checkVisibility()`));

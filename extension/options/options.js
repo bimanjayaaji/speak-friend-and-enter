@@ -181,6 +181,23 @@ function renderBooks() {
   else showBooksNote("");
 }
 
+// ---- appearance
+
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+async function renderTheme() {
+  const { theme } = await browser.storage.local.get("theme");
+  $("#theme-note").hidden = Boolean(theme);
+  $(`#themes [value="${theme ?? (systemDark.matches ? "dark" : "light")}"]`).checked = true;
+}
+// "click" and not "change": choosing the option that already matches Firefox must count too.
+for (const input of document.querySelectorAll("#themes input")) {
+  input.addEventListener("click", () => browser.storage.local.set({ theme: input.value }));
+}
+systemDark.addEventListener("change", renderTheme);
+browser.storage.onChanged.addListener((changes) => changes.theme && renderTheme());
+renderTheme();
+
 // ---- quotes
 
 function renderQuotes() {

@@ -1,30 +1,21 @@
 :root {
+  /* Follows Firefox until a theme is chosen in settings; theme.js sets data-theme. */
   color-scheme: light dark;
-  --bg: #eef2ee;
-  --surface: #fbfcfa;
-  --ink: #18241f;
-  --soft: #55635c;
-  --line: #c3cdc6;
-  --accent: #2f5d50;
-  --on-accent: #ffffff;
-  --error: #a3372a;
-  --error-bg: #f6ddd8;
+  --bg: light-dark(#eef2ee, #121a17);
+  --surface: light-dark(#fbfcfa, #1b2521);
+  --ink: light-dark(#18241f, #ecf1ed);
+  --soft: light-dark(#55635c, #9aaba2);
+  --line: light-dark(#c3cdc6, #3a4943);
+  --field-line: light-dark(#7a8981, #6f8279);
+  --accent: light-dark(#2f5d50, #8fc7b3);
+  --on-accent: light-dark(#ffffff, #10201a);
+  --error: light-dark(#a3372a, #f0a294);
+  --error-bg: light-dark(#f6ddd8, #4a2620);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "P052", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121a17;
-    --surface: #1b2521;
-    --ink: #ecf1ed;
-    --soft: #9aaba2;
-    --line: #3a4943;
-    --accent: #8fc7b3;
-    --on-accent: #10201a;
-    --error: #f0a294;
-    --error-bg: #4a2620;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--sans); }
@@ -44,10 +35,11 @@ button.primary:hover { filter: brightness(1.08); }
 button.quiet { border-color: transparent; color: var(--accent); padding-inline: 0.6rem; }
 input[type="text"], input[type="number"], textarea {
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 6px;
   background: var(--surface);
 }
+::placeholder { color: var(--soft); opacity: 1; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .error { color: var(--error); }
 .soft { color: var(--soft); }

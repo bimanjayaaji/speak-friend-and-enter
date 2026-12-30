@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Speak Friend and Enter settings</title>
     <link rel="icon" href="../icons/icon.svg">
+    <script src="../shared/theme.js"></script>
     <link rel="stylesheet" href="../shared/base.css">
     <link rel="stylesheet" href="options.css">
     <script type="module" src="options.js"></script>
@@ -64,6 +65,15 @@
         </div>
         <p id="no-books" class="soft" hidden></p>
         <button type="button" id="restore-books" class="quiet" hidden>Restore default books</button>
+      </section>
+
+      <section aria-labelledby="appearance-title">
+        <h2 id="appearance-title">Appearance</h2>
+        <p id="theme-note" class="soft">Follows Firefox until you choose.</p>
+        <div id="themes" role="radiogroup" aria-labelledby="appearance-title" aria-describedby="theme-note">
+          <label><input type="radio" name="theme" value="light"> Light</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </div>
       </section>
 
       <section aria-labelledby="privacy-title">

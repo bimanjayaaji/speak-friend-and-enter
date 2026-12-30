@@ -13,7 +13,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "lint": "web-ext lint --source-dir extension",
-    "test:e2e": "node test/e2e/gate.e2e.mjs && node test/e2e/options.e2e.mjs && node test/e2e/books.e2e.mjs",
+    "test:e2e": "node test/e2e/gate.e2e.mjs && node test/e2e/options.e2e.mjs && node test/e2e/books.e2e.mjs && node test/e2e/theme.e2e.mjs",
     "test:private": "node test/e2e/private.e2e.mjs",
     "test:restart": "node test/e2e/restart.e2e.mjs",
     "screenshots": "node test/e2e/gate.e2e.mjs --screenshots && node test/e2e/options.e2e.mjs --screenshots",

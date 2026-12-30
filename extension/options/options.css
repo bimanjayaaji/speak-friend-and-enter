@@ -24,7 +24,7 @@ section > p, #books > p { margin: 0 0 0.9rem; }
 
 .all-books { display: flex; justify-content: space-between; align-items: center; padding-bottom: 0.8rem; }
 .all-books label { display: flex; align-items: center; gap: 0.8rem; font-weight: 600; }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
+button:disabled { color: var(--soft); border-color: transparent; cursor: not-allowed; }
 .book-actions { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
 #no-books { margin-bottom: 0.4rem; }
 #restore-books { margin-left: -0.6rem; }
@@ -40,4 +40,12 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
 .switch:checked::before { left: 1.25rem; background: var(--on-accent); }
 .switch:indeterminate::before { left: 0.55rem; width: 1.2rem; height: 3px; border-radius: 2px; }
-.switch:disabled { opacity: 0.55; cursor: not-allowed; }
+.switch:disabled { cursor: not-allowed; }
+.switch:disabled:checked { background: var(--soft); border-color: var(--soft); }
+#themes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }
+#themes label {
+  display: flex; align-items: center; gap: 0.6rem; min-width: 8rem; padding: 0.75rem 0.9rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+#themes label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#themes input { margin: 0; accent-color: var(--accent); }

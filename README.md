@@ -49,6 +49,8 @@ again. Removing the add-on in `about:addons` or `about:debugging` clears it, so 
 - **Only your own quotes:** with all books off or removed, several are joined to reach the length needed. If all of them
   together are too short, the gate asks for what there is. If you delete your last quote then, the gate
   uses the whole starter pack until you add a quote, turn a book on or restore the books. Removed books stay off the list.
+- **Appearance:** choose Light or Dark in Settings; it applies to every page of the extension at once. Until you choose,
+  the pages follow Firefox.
 - A typed quote is good for ten minutes, so passes can't be saved up. Setting the clock back ends a pass.
 
 ### Import format
@@ -62,7 +64,7 @@ An exported file has the same list inside `{ "format": "wisdom-gate-quotes", "ve
 ## Privacy
 
 No analytics and no network requests; the content security policy only allows files from the extension
-itself. Sites, quotes and passes live in local extension storage. The addresses you visit are never stored, in
+itself. Sites, quotes, passes and the theme live in local extension storage. The addresses you visit are never stored, in
 private windows or elsewhere. What is kept is which site has a pass and when it began, and today's count, so a
 pass taken in a private window counts too.
 
@@ -106,7 +108,7 @@ APIs; `extension/background/background.js` connects them to Firefox.
 npm install           # web-ext, the only development dependency
 npm test              # rules: matching, selection, escalation, URLs, timers
 npm run lint          # web-ext lint
-npm run test:e2e      # real Firefox, throwaway profile, about 3 minutes; needs geckodriver and internet
+npm run test:e2e      # real Firefox, throwaway profile, about 2 minutes; needs geckodriver and internet
 npm run test:private  # the same for private windows, about 90 seconds
 npm run screenshots   # the same, and renews docs/screenshots
 GATE_FIREFOX=/path/to/devedition/firefox npm run test:restart
