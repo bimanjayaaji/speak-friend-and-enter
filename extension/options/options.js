@@ -17,13 +17,7 @@ async function refresh() {
   renderSites();
   renderQuotes();
   $("#private").hidden = state.privateWindows;
-  $("#works").replaceChildren(
-    ...state.works.map((w) =>
-      el("li", {}, el("div", { className: "body" },
-        el("p", {}, [w.author, w.title].filter(Boolean).join(", ")),
-        el("p", { className: "soft" }, `${w.edition}. ${w.count} passages.`)),
-        el("a", { href: w.url, target: "_blank", rel: "noopener noreferrer" }, "Source"))),
-  );
+  renderBooks();
 }
 
 function report(...content) {
@@ -87,6 +81,63 @@ siteForm.addEventListener("submit", async (event) => {
     error.textContent = e.message;
   }
 });
+
+// ---- starter pack
+
+const allBooks = $("#all-books");
+
+async function setBook(key, on) {
+  let problem = "";
+  try {
+    await ask("books:set", { key, on });
+  } catch (e) {
+    problem = e.message;
+  }
+  await refresh();
+  if (problem) showBooksNote(problem);
+}
+allBooks.addEventListener("change", () => setBook(null, allBooks.checked));
+
+function showBooksNote(text) {
+  $("#books-note").textContent = text;
+  $("#books-note").hidden = !text;
+}
+
+/** The rows are built once and then only updated, so a switch keeps the keyboard focus. */
+function buildBooks() {
+  $("#works").replaceChildren(
+    ...state.works.map((w) => {
+      const id = `book-${w.key}`;
+      const input = el("input", { type: "checkbox", className: "switch", id, value: w.key });
+      input.setAttribute("role", "switch");
+      input.setAttribute("aria-describedby", "books-note");
+      input.addEventListener("change", () => setBook(w.key, input.checked));
+      return el("li", {}, input, el("div", { className: "body" },
+        el("label", { htmlFor: id }, [w.author, w.title].filter(Boolean).join(", ")),
+        el("p", { className: "soft" }, `${w.edition}. ${w.count} passages.`)),
+        el("a", { href: w.url, target: "_blank", rel: "noopener noreferrer" }, "Source"));
+    }),
+  );
+}
+
+function renderBooks() {
+  if (!$("#works").children.length) buildBooks();
+  const on = state.works.filter((w) => w.on).length;
+  const noOwn = state.quotes.length === 0;
+  for (const { key, on: isOn } of state.works) {
+    const input = document.getElementById(`book-${key}`);
+    input.checked = isOn;
+    input.disabled = noOwn && isOn && on === 1;
+  }
+  allBooks.checked = on === state.works.length;
+  allBooks.indeterminate = on > 0 && on < state.works.length;
+  allBooks.disabled = noOwn && allBooks.checked;
+  if (noOwn && on === 0) showBooksNote("All books are off and you have no quotes of your own. So that there is something to type, the gate uses the whole starter pack until you add a quote or turn a book on.");
+  else if (noOwn && on === 1) showBooksNote("This is the last book that is on. The gate needs something to show, so add a quote of your own before turning it off.");
+  else if (noOwn) showBooksNote("At least one book stays on until you add a quote of your own, because the gate needs something to show.");
+  else if (on === 0) showBooksNote("The gate shows only your own quotes. With few of them it joins several, or uses the longest there is.");
+  else showBooksNote("");
+}
 
 // ---- quotes
 

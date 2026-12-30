@@ -21,3 +21,18 @@ section > p { margin: 0 0 0.9rem; }
 #report { margin: 0.9rem 0; }
 #report ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
 #private { margin-top: 1rem; }
+
+.all-books { display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 0; font-weight: 600; }
+#books-note { padding: 0.6rem 0.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.switch {
+  appearance: none; flex: none; position: relative; width: 2.5rem; height: 1.4rem; margin: 0;
+  background: var(--surface); border: 1px solid var(--soft); border-radius: 0.7rem; cursor: pointer;
+}
+.switch::before {
+  content: ""; position: absolute; top: 50%; left: 0.2rem; width: 0.9rem; height: 0.9rem;
+  background: var(--soft); border-radius: 50%; transform: translateY(-50%);
+}
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::before { left: 1.25rem; background: var(--on-accent); }
+.switch:indeterminate::before { left: 0.55rem; width: 1.2rem; height: 3px; border-radius: 2px; }
+.switch:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -136,6 +136,13 @@ const activeSite = async () => {
   return engine.siteFor(gated)?.id ?? null;
 };
 
+/** Ids of the sites whose gate is open in some tab. */
+const gatedSites = async () => {
+  const tabs = await browser.tabs.query({});
+  const urls = tabs.filter((t) => t.url?.startsWith(GATE)).map((t) => new URL(t.url).searchParams.get("url"));
+  return urls.map((url) => engine.siteFor(url)?.id).filter(Boolean);
+};
+
 /** The gate only ever names a URL; it must lie on a blocked site to be used. */
 const requireSite = (url) => {
   const site = engine.siteFor(url);
@@ -192,7 +199,9 @@ const handlers = {
         access: await browser.permissions.contains({ origins: patternsFor(s.domains) }),
       })),
     );
-    const works = Object.entries(engine.works).map(([key, w]) => ({ ...w, count: engine.starter.filter((q) => q.id.startsWith(`${key}:`)).length }));
+    const works = Object.entries(engine.works).map(([key, w]) => ({
+      ...w, key, on: engine.isBookOn(key), count: engine.starter.filter((q) => q.work === key).length,
+    }));
     return { sites, works, quotes: engine.state.quotes, privateWindows: await browser.extension.isAllowedIncognitoAccess() };
   },
   async "sites:save"({ site }) {
@@ -207,6 +216,11 @@ const handlers = {
     await save();
     await dropUnusedAccess(domains);
     await refreshAccess();
+  },
+  async "books:set"({ key, on }) {
+    engine.setBook(key, Boolean(on), await gatedSites());
+    await save();
+    announce();
   },
   async "quotes:save"({ quote }) {
     engine.saveQuote(quote);

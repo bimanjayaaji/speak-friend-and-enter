@@ -65,7 +65,12 @@ try {
     assert(data.format === "wisdom-gate-quotes" && data.quotes.length === 3, reply.value);
   });
 
-  if (shots) await b.screenshot(`${shots}/options.png`, true);
+  if (shots) {
+    await b.click("#book-dhammapada");
+    await b.until("mixed", () => b.run(`return document.querySelector("#all-books").indeterminate`));
+    await b.screenshot(`${shots}/options.png`, true);
+    await b.click("#all-books");
+  }
 
   await check("delete a quote", async () => {
     await b.run(`window.confirm = () => true; [...document.querySelectorAll("#quotes li:last-child button")].at(-1).click()`);

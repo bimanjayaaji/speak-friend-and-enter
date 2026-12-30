@@ -16,6 +16,7 @@ export const emptyState = () => ({
   recent: [], // ids of shown quotes, oldest first
   pending: {}, // siteId -> the passage waiting to be typed; survives reloads so reloading cannot shop for a shorter one
   quotes: [],
+  booksOff: [], // keys of starter-pack books the gate must not pick from
 });
 
 export class UserError extends Error {}
@@ -27,7 +28,7 @@ export class Engine {
     this.random = random;
     this.newId = newId;
     this.works = starter.works;
-    this.starter = starter.quotes.map((q) => toEntry({ id: q.id, text: q.text, source: this.#citation(q) }));
+    this.starter = starter.quotes.map((q) => toEntry({ id: q.id, text: q.text, work: q.work, source: this.#citation(q) }));
     this.#indexOwn();
   }
 
@@ -112,7 +113,60 @@ export class Engine {
     delete this.state.passes[siteId];
   }
 
+  // ---- books of the starter pack
+
+  isBookOn(key) {
+    return !this.state.booksOff.includes(key);
+  }
+
+  /** All books are off and the owner has no quotes: the whole pack is used, so there is always something to type. */
+  usesFallback() {
+    return !this.own.length && !Object.keys(this.works).some((key) => this.isBookOn(key));
+  }
+
+  #activeStarter() {
+    return this.usesFallback() ? this.starter : this.starter.filter((q) => this.isBookOn(q.work));
+  }
+
+  /**
+   * Turns one book, or with `key` null all of them, on or off. Passages waiting for
+   * a site not in `openSites` are replaced when they come from a book now off.
+   */
+  setBook(key, on, openSites = []) {
+    const all = Object.keys(this.works);
+    if (key !== null && !all.includes(key)) throw new UserError("That book is not in the starter pack.");
+    const off = all.filter((k) => (key === null || k === key ? !on : !this.isBookOn(k)));
+    if (!on && off.length === all.length && !this.own.length) {
+      throw new UserError("Add a quote of your own before turning off the last book. The gate needs something to show.");
+    }
+    this.state.booksOff = off;
+    for (const [siteId, pending] of Object.entries(this.state.pending)) {
+      const stale = pending.parts.some((p) => off.includes(this.starter.find((q) => q.id === p.id)?.work));
+      if (!stale || pending.verifiedAt || openSites.includes(siteId)) continue;
+      // Not shorter than before, so the switches cannot be used to shop for a short one.
+      const parts = this.#another(pending);
+      if (parts) this.#present(siteId, parts);
+      else this.#presentNew(siteId);
+    }
+  }
+
   // ---- the quote as password
+
+  #pools() {
+    return { own: this.own, starter: this.#activeStarter(), recent: this.state.recent, random: this.random };
+  }
+
+  #another(pending) {
+    return pickAnother({ current: pending.parts.map(toEntry), ...this.#pools() });
+  }
+
+  #presentNew(siteId) {
+    const { min, max } = requirement(this.passesToday());
+    const parts = pickPassage({ ...this.#pools(), min, max });
+    const pending = this.#present(siteId, parts);
+    if (lengthOf(parts) < min) pending.exhausted = true; // even everything together is shorter
+    return pending;
+  }
 
   #present(siteId, parts) {
     this.state.pending[siteId] = {
@@ -136,29 +190,19 @@ export class Engine {
   challenge(siteId) {
     this.#site(siteId);
     const pending = this.state.pending[siteId];
-    const { min, max } = requirement(this.passesToday());
     if (pending) {
       if (this.#isVerified(pending)) return pending;
-      const longEnough = lengthOf(pending.parts.map(toEntry)) >= min;
+      const longEnough = lengthOf(pending.parts.map(toEntry)) >= requirement(this.passesToday()).min;
       if (!pending.verifiedAt && pending.day === dayKey(this.now()) && (longEnough || pending.exhausted)) return pending;
     }
-    const parts = pickPassage({ own: this.own, starter: this.starter, recent: this.state.recent, min, max, random: this.random });
-    const fresh = this.#present(siteId, parts);
-    if (lengthOf(parts) < min) fresh.exhausted = true; // even everything together is shorter
-    return fresh;
+    return this.#presentNew(siteId);
   }
 
   swap(siteId) {
     const pending = this.challenge(siteId);
     if (this.#isVerified(pending)) return pending;
-    const parts = pickAnother({
-      current: pending.parts.map(toEntry),
-      own: this.own,
-      starter: this.starter,
-      recent: this.state.recent,
-      random: this.random,
-    });
-    if (!parts?.length) throw new UserError("There is no other quote of this length.");
+    const parts = this.#another(pending);
+    if (!parts) throw new UserError("There is no other quote of this length.");
     return this.#present(siteId, parts);
   }
 

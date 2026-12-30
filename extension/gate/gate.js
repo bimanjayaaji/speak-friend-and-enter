@@ -168,11 +168,13 @@ $("#typing").addEventListener("submit", async (event) => {
 });
 
 $("#swap").addEventListener("click", async () => {
+  const before = typed.value;
   try {
     typed.value = "";
     await ask("gate:swap", { url });
     await open();
   } catch (error) {
+    typed.value = before;
     update();
     notice(error.message);
   }

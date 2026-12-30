@@ -58,8 +58,14 @@ function pickFresh(list, recent, random) {
   return list.reduce((a, b) => (recent.lastIndexOf(a.id) <= recent.lastIndexOf(b.id) ? a : b));
 }
 
+/** Joins entries into the length range, from those not shown recently if possible. */
+function joinInBand(entries, recent, min, max, maxParts, random) {
+  const fresh = entries.filter((e) => !recent.includes(e.id));
+  return combine(fresh, min, max, maxParts, random) ?? combine(entries, min, max, maxParts, random);
+}
+
 /**
- * @param own the owner's entries @param starter the bundled entries
+ * @param own the owner's entries @param starter the bundled entries of the books that are on
  * @param recent ids already shown, oldest first
  * @param avoid entries currently on screen, not to be repeated
  * @returns {object[]} one entry, or several to be typed one after the other;
@@ -74,17 +80,22 @@ export function pickPassage({ own, starter, recent = [], avoid = [], min, max, r
   // gentler the preference, so one quote is not shown over and over.
   const lately = recent.slice(-Math.min(own.length, RECENT_LIMIT));
   const freshMine = mine.filter((e) => !lately.includes(e.id));
-  if (random() < Math.min(MAX_OWN_CHANCE, OWN_CHANCE_EACH * freshMine.length)) {
+  const chance = packs.length ? Math.min(MAX_OWN_CHANCE, OWN_CHANCE_EACH * freshMine.length) : 1;
+  if (random() < chance) {
     const singles = freshMine.filter(inBand(min, max));
     if (singles.length) return [pickOne(singles, random)];
     const joined = combine(freshMine, min, max, MAX_PARTS, random);
     if (joined) return joined;
   }
 
-  const fitting = packs.filter(inBand(min, max));
+  // Without books the owner's quotes are all there is, shown recently or not.
+  const fitting = (packs.length ? packs : mine).filter(inBand(min, max));
   if (fitting.length) return [pickFresh(fitting, recent, random)];
 
+  // Joining a few that fit beats one that is far too long.
   const everything = [...mine, ...packs];
+  const joined = joinInBand(everything, recent, min, max, Infinity, random);
+  if (joined) return joined;
   const longer = everything.filter((e) => e.folded.length >= min).sort((a, b) => a.folded.length - b.folded.length);
   if (longer.length) return [pickFresh(longer.slice(0, 5), recent, random)];
 
@@ -93,10 +104,20 @@ export function pickPassage({ own, starter, recent = [], avoid = [], min, max, r
 }
 
 /** Another passage of similar length, never shorter than the current parts. */
-export function pickAnother({ current, ...rest }) {
-  const length = lengthOf(current);
-  const parts = pickPassage({ ...rest, avoid: current, min: length, max: Math.max(length + STEP, Math.ceil(length * 1.2)) });
-  return lengthOf(parts) >= length ? parts : null;
+export function pickAnother({ current, own, starter, recent = [], random = Math.random }) {
+  const min = lengthOf(current);
+  const max = Math.max(min + STEP, Math.ceil(min * 1.2));
+  const parts = pickPassage({ own, starter, recent, random, avoid: current, min, max });
+  if (parts.length && lengthOf(parts) >= min) return parts;
+  // Too few others to replace a joined passage as a whole: replace at least one of its parts.
+  if (current.length > 1) {
+    for (const part of shuffled(current, random)) {
+      const others = [...own, ...starter].filter((e) => e.folded.length > 0 && !overlaps(e, part));
+      const mixed = joinInBand(others, recent, min, max, Infinity, random) ?? combine(others, min, Infinity, Infinity, random);
+      if (mixed) return mixed;
+    }
+  }
+  return null;
 }
 
 export { lengthOf };

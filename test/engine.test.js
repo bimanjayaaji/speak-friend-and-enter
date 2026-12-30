@@ -151,3 +151,85 @@ test("own quotes", () => {
   engine.removeQuote(q.id);
   assert.equal(engine.state.quotes.length, 1);
 });
+
+const books = Object.keys(starter.works);
+const workOf = (c) => c.parts.map((p) => p.id.split(":")[0]);
+
+test("existing data without a book choice starts with all books on", () => {
+  const { engine } = setup({ quotes: [{ id: "own:1", text: "Know thyself", source: "", tags: [] }], day: { key: "", count: 0 } });
+  assert.ok(books.every((k) => engine.isBookOn(k)));
+  assert.equal(engine.state.quotes.length, 1);
+});
+
+test("passages come only from books that are on, also after a restart and at every length", () => {
+  const { engine, make } = setup();
+  for (const k of books) if (k !== "tao") engine.setBook(k, false);
+  const again = make(JSON.parse(JSON.stringify(engine.state)));
+  for (let i = 0; i < 12; i++) {
+    assert.ok(workOf(again.challenge("youtube")).every((k) => k === "tao"));
+    assert.ok(workOf(again.swap("youtube")).every((k) => k === "tao"));
+    open(again, "youtube");
+    again.endPass("youtube");
+  }
+  again.setBook(null, true);
+  assert.deepEqual(again.state.booksOff, []);
+});
+
+test("the last book stays on until there is an own quote", () => {
+  const { engine } = setup();
+  assert.throws(() => engine.setBook(null, false), /Add a quote of your own/);
+  assert.ok(books.every((k) => engine.isBookOn(k)), "a refused change leaves everything as it was");
+  for (const k of books.slice(1)) engine.setBook(k, false);
+  assert.throws(() => engine.setBook(books[0], false), /Add a quote of your own/);
+  assert.throws(() => engine.setBook("nonsense", false));
+  engine.saveQuote({ text: "Only this one" });
+  engine.setBook(books[0], false);
+  assert.equal(engine.usesFallback(), false);
+  assert.deepEqual(engine.challenge("youtube").parts.map((p) => p.text), ["Only this one"]);
+});
+
+test("one short own quote keeps working for every pass, without a way to lock up", () => {
+  const { engine } = setup();
+  engine.saveQuote({ text: "Only this one" });
+  engine.setBook(null, false);
+  for (let i = 0; i < 15; i++) {
+    const c = engine.challenge("youtube");
+    assert.equal(textOf(c), "Only this one");
+    assert.equal(engine.challenge("youtube").id, c.id);
+    assert.throws(() => engine.swap("youtube"), /no other quote/);
+    open(engine, "youtube");
+    engine.endPass("youtube");
+  }
+});
+
+test("without own quotes and books the whole pack is used until either is back", () => {
+  const { engine } = setup();
+  engine.saveQuote({ text: "Only this one" });
+  engine.setBook(null, false);
+  engine.removeQuote(engine.state.quotes[0].id);
+  assert.ok(engine.usesFallback());
+  assert.ok(effort(textOf(engine.challenge("youtube"))) >= 80);
+  open(engine, "youtube");
+  engine.saveQuote({ text: "Back again" });
+  assert.equal(engine.usesFallback(), false);
+  assert.equal(textOf(engine.challenge("instagram")), "Back again");
+  engine.removeQuote(engine.state.quotes[0].id);
+  engine.setBook("tao", true);
+  assert.equal(engine.usesFallback(), false);
+  assert.deepEqual(new Set(workOf(engine.swap("instagram"))), new Set(["tao"]));
+});
+
+test("turning a book off replaces a waiting passage, unless its gate is open", () => {
+  const { engine } = setup();
+  const shown = engine.challenge("youtube");
+  const hidden = engine.challenge("instagram");
+  const length = effort(textOf(hidden));
+  for (const k of books) if (k !== "kjv") engine.setBook(k, false, ["youtube"]);
+  engine.setBook("tao", true, ["youtube"]);
+  engine.setBook("kjv", false, ["youtube"]);
+  assert.equal(engine.challenge("youtube").id, shown.id);
+  const now = engine.challenge("instagram");
+  assert.ok(workOf(now).every((k) => k === "tao"));
+  assert.ok(effort(textOf(now)) >= length);
+  assert.ok(workOf(engine.swap("youtube")).every((k) => k === "tao"));
+});
