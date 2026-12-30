@@ -1,0 +1,10 @@
+body { width: 19rem; background: var(--surface); }
+section { padding: 1rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.05rem; }
+.elapsed { margin: 0.2rem 0 0; font: 600 2.6rem/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.elapsed small { font: 1rem var(--sans); color: var(--soft); }
+.length { margin: 0.1rem 0 0.9rem; }
+section button { width: 100%; }
+#empty { margin: 0; padding: 1.1rem 1rem; border-bottom: 1px solid var(--line); }
+.access { margin: 0; padding: 0.8rem 1rem; background: var(--error-bg); }
+footer { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.4rem 0.4rem 1rem; font-size: 0.875rem; }

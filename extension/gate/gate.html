@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Speak Friend and Enter</title>
+    <link rel="icon" href="../icons/icon.svg">
+    <link rel="stylesheet" href="../shared/base.css">
+    <link rel="stylesheet" href="gate.css">
+    <script type="module" src="gate.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">Speak Friend and Enter</h1>
+        <p id="lead" class="soft"></p>
+      </header>
+
+      <form id="typing" hidden>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <div id="quote"></div>
+        <label for="typed">Type the quote above</label>
+        <textarea id="typed" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="hint status"></textarea>
+        <progress id="progress" max="1" value="0" aria-label="Quote typed"></progress>
+        <p id="status" role="status"></p>
+        <p id="hint" class="soft">Capitals, punctuation and accents don’t matter. The words do.</p>
+        <div class="actions">
+          <button class="primary">Continue</button>
+          <button type="button" id="swap">Different quote</button>
+          <button type="button" class="leave quiet">Close this tab</button>
+        </div>
+      </form>
+
+      <form id="picker" hidden>
+        <fieldset>
+          <legend>How long do you want to stay?</legend>
+          <div id="presets"></div>
+          <label class="custom">
+            <input type="radio" name="minutes" value="custom" id="custom-choice">
+            <span>Other: <input type="number" id="custom" min="1" max="60" step="1" inputmode="numeric" aria-label="Minutes, from 1 to 60"> minutes, up to 60</span>
+          </label>
+        </fieldset>
+        <p id="picker-error" class="error" role="alert"></p>
+        <div class="actions">
+          <button class="primary" id="enter"></button>
+          <button type="button" class="leave quiet">Close this tab</button>
+        </div>
+      </form>
+
+      <div id="running" class="actions" hidden>
+        <button class="primary" id="go"></button>
+      </div>
+    </main>
+  </body>
+</html>
