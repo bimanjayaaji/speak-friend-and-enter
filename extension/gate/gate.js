@@ -16,6 +16,7 @@ const show = (id) => {
 const notice = (text) => {
   $("#notice").textContent = text;
   $("#notice").hidden = !text;
+  $("#status").hidden = Boolean(text); // they share one place, so the page keeps its height
 };
 
 async function open() {
@@ -89,6 +90,9 @@ function paint({ doneTo, error, complete }) {
   }
 }
 
+/** Keeps a message short enough for the space reserved for it. */
+const clip = (word) => (word.length > 24 ? `${word.slice(0, 23)}…` : word);
+
 function update() {
   const result = compare(target, typed.value);
   paint(result);
@@ -96,10 +100,10 @@ function update() {
   $("#progress").value = result.total ? result.matched / result.total : 0;
   status.className = result.complete ? "ok" : result.error ? "error" : "";
   if (result.complete) status.textContent = "All words match. Press Enter to continue.";
-  else if (result.error?.kind === "extra") status.textContent = `There is more here than in the quote: “${result.error.typed}”.`;
+  else if (result.error?.kind === "extra") status.textContent = `There is more here than in the quote: “${clip(result.error.typed)}”.`;
   else if (result.error) {
-    status.textContent = `Word ${result.error.word} should be “${result.error.expected}”` + (result.error.typed ? `, not “${result.error.typed}”.` : ".");
-  } else status.textContent = typed.value ? `${Math.floor((100 * result.matched) / result.total)}% typed` : "";
+    status.textContent = `Word ${result.error.word} should be “${clip(result.error.expected)}”` + (result.error.typed ? `, not “${clip(result.error.typed)}”.` : ".");
+  } else status.textContent = "";
   typed.style.height = "auto";
   typed.style.height = `${typed.scrollHeight + 2}px`;
   return result;

@@ -109,6 +109,45 @@ try {
     assert(/Pasting is off/.test(await text("#notice")), "no explanation");
   });
 
+  await check("no percentage while typing, and no message moves the page", async () => {
+    // Where things are with the message, and with it taken out for a moment.
+    const layouts = () => b.run(`
+      const tops = () => ["h1", "#quote", "#typed", "#hint", "#swap"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)).join();
+      const box = document.querySelector("#messages");
+      const shown = tops();
+      const kept = [...box.childNodes];
+      box.replaceChildren();
+      const empty = tops();
+      box.replaceChildren(...kept);
+      return [shown, empty];`);
+    const words = plain(await quote()).split(" ");
+    for (const width of [1100, 450]) {
+      await b.size(width, 800);
+      await b.clear("#typed");
+      const steps = [
+        ["typing correctly", words.slice(0, 3).join(" "), /^$/],
+        ["not finished", words[0] + KEYS.enter, /^Not finished yet/],
+        ["nothing typed", KEYS.enter, /^Type the quote first/],
+        ["mistake", "x".repeat(60), /^Word 1 should be/],
+        ["finished", words.join(" "), /^All words match/],
+        ["extra text", `${words.join(" ")} ${"x".repeat(60)}`, /^There is more here/],
+        ["paste", null, /^Pasting is off/],
+      ];
+      for (const [name, keys, expected] of steps) {
+        await b.clear("#typed");
+        if (keys) await b.type("#typed", keys);
+        else await b.run(`document.querySelector("#typed").dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }))`);
+        const shown = await b.run(`return document.querySelector("#messages").innerText.trim()`);
+        assert(expected.test(shown), `${name}: "${shown}"`);
+        assert(!/%/.test(await b.run("return document.body.innerText")), `${name}: a percentage is shown`);
+        const [shownAt, emptyAt] = await layouts();
+        assert(shownAt === emptyAt, `${name} at ${width}px moves the page: ${emptyAt} -> ${shownAt}`);
+      }
+    }
+    await b.size(1100, 800);
+    await b.clear("#typed");
+  });
+
   await check("a different quote is never shorter, and reloading keeps the quote", async () => {
     const before = plain(await quote());
     await b.click("#swap");

@@ -17,12 +17,14 @@
       </header>
 
       <form id="typing" hidden>
-        <p id="notice" class="notice" role="status" hidden></p>
         <div id="quote"></div>
         <label for="typed">Type the quote above</label>
         <textarea id="typed" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="hint status"></textarea>
         <progress id="progress" max="1" value="0" aria-label="Quote typed"></progress>
-        <p id="status" role="status"></p>
+        <div id="messages">
+          <p id="notice" role="status" hidden></p>
+          <p id="status" role="status"></p>
+        </div>
         <p id="hint" class="soft">Capitals, punctuation and accents don’t matter. The words do.</p>
         <div class="actions">
           <button class="primary">Continue</button>
