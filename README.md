@@ -1,1 +1,118 @@
-# time-keeper
+# Speak Friend and Enter
+
+A private Firefox extension. Opening Instagram or YouTube shows a gate page instead. To get in you type
+the quote it shows, then choose how long you may stay. When the time is up, every tab of that site goes
+back to the gate.
+
+![The gate](docs/screenshots/gate.png)
+
+## Load it in Firefox
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Choose **Load Temporary Add-on…**.
+3. Pick `extension/manifest.json` in this folder.
+
+**A temporary add-on disappears when Firefox restarts.** The sites are open until you load it again. In our test
+the saved quotes and settings were still there after loading it again, but removing the add-on deletes them, so
+keep an export (Settings → Export JSON). A copy that stays needs signing by Mozilla, which this version does not
+do.
+
+The extension ID is `wisdom-gate@wisdom-gate.local`, from the project's first name, Wisdom Gate. Don't change it:
+Firefox stores your quotes, sites and passes under this ID, so a new one would start empty. Exported files keep
+the format name `wisdom-gate-quotes` for the same reason, so older exports can still be imported.
+
+Needs Firefox 140 or newer.
+
+Loading a newer copy over a loaded one keeps the quotes and settings. Firefox closes the add-on's own tabs
+(gate and settings) when that happens.
+
+**Private windows** are only gated if you allow it: `about:addons` → Speak Friend and Enter → Run in Private
+Windows → Allow. You set this once: in Firefox 162 it was still allowed after a restart and loading the temporary add-on
+again. Removing the add-on in `about:addons` or `about:debugging` clears it, so then you set it again.
+
+## How it behaves
+
+- **Sites:** `instagram.com`, `youtube.com` (all subdomains except `accounts.youtube.com`) and `youtu.be`.
+  Players embedded in other sites keep working. Add or change sites in Settings; Firefox asks you to allow each new address.
+- **Typing:** capitals, punctuation, quote marks, dashes, accents and extra spaces don't matter. Words do.
+  Pasting and dropping are off. Reloading keeps the same quote; “Different quote” is never shorter.
+- **Time:** 5, 10, 15 or 30 minutes, or 1 to 60. The badge shows time *passed*: seconds in the first minute,
+  then minutes. A notification comes one minute before the end (not for a one-minute pass).
+- **Longer each time:** the first pass of the day needs at least 80 typed characters, each later one 50 more,
+  up to 480. The count is shared by all sites and starts over at local midnight.
+- **Your quotes** are picked up to 70% of the time when they fit; short ones are joined. Quotes over 800
+  characters are normally too long to be picked.
+- A typed quote is good for ten minutes, so passes can't be saved up. Setting the clock back ends a pass.
+
+### Import format
+
+```json
+[{ "text": "The quote", "source": "Where it is from", "tags": ["optional"] }]
+```
+
+An exported file has the same list inside `{ "format": "wisdom-gate-quotes", "version": 1, "quotes": [...] }`.
+
+## Privacy
+
+No analytics and no network requests; the content security policy only allows files from the extension
+itself. Sites, quotes and passes live in local extension storage. The addresses you visit are never stored, in
+private windows or elsewhere. What is kept is which site has a pass and when it began, and today's count, so a
+pass taken in a private window counts too.
+
+| Permission | Why |
+| --- | --- |
+| Access to the gated sites | Redirect them, and see which tabs show them |
+| `webRequest`, `webRequestBlocking` | Replace the page before it loads |
+| `storage`, `notifications` | Keep your data; warn one minute before the end |
+| Any other site (optional) | Only asked for the address you add in Settings |
+
+## Why Manifest V2 and `webRequest`
+
+Firefox supports both manifest versions. Version 2 fits here because site access is granted at installation
+instead of being a switch that can be off, and its background page keeps running, which the ticking badge
+and exact endings need. The blocking `webRequest` listener checks the clock on every page load, so a
+finished pass never works even if a timer was late, and Firefox holds restored tabs until it answers. Tab
+events and a sweep every 15 seconds cover what makes no request: tabs already open, in-page navigation and
+the history cache. If access to a site is missing, Settings, the popup and a red `!` badge say so.
+
+## Quotes in the starter pack
+
+610 passages, extracted by `tools/build-quotes.mjs` from Project Gutenberg texts; none are typed from memory.
+Each has a precise reference. `extension/data/starter.json` records edition, address and SHA-256 of each source.
+
+| Work | Translation | Source |
+| --- | --- | --- |
+| The Bible | King James Version | [#10](https://www.gutenberg.org/ebooks/10) |
+| Marcus Aurelius, Thoughts | George Long | [#15877](https://www.gutenberg.org/ebooks/15877) |
+| Epictetus, The Enchiridion | Thomas W. Higginson | [#45109](https://www.gutenberg.org/ebooks/45109) |
+| Tao Te Ching | James Legge | [#216](https://www.gutenberg.org/ebooks/216) |
+| The Dhammapada | F. Max Müller | [#2017](https://www.gutenberg.org/ebooks/2017) |
+| Confucius, The Analects | James Legge | [#3330](https://www.gutenberg.org/ebooks/3330) |
+| Thomas à Kempis, The Imitation of Christ | William Benham | [#1653](https://www.gutenberg.org/ebooks/1653) |
+
+To change the selection, edit `tools/selections.json` and run `npm run quotes`.
+
+## Development
+
+Plain JavaScript, HTML and CSS without a build step. The rules are in `extension/lib/` and use no browser
+APIs; `extension/background/background.js` connects them to Firefox.
+
+```sh
+npm install           # web-ext, the only development dependency
+npm test              # rules: matching, selection, escalation, URLs, timers
+npm run lint          # web-ext lint
+npm run test:e2e      # real Firefox, throwaway profile, about 2 minutes; needs geckodriver and internet
+npm run test:private  # the same for private windows, about 90 seconds
+npm run screenshots   # the same, and renews docs/screenshots
+GATE_FIREFOX=/path/to/devedition/firefox npm run test:restart
+```
+
+The restart test needs Firefox Developer Edition, because release Firefox does not install unsigned add-ons.
+The browser tests work in `e2e-tmp/` and never use your own profile.
+
+## Known limits
+
+- Removing a site, or the extension, takes effect at once.
+- A page that asks “Leave this page?” can hold its tab open; the gate asks again every 15 seconds.
+- `accounts.youtube.com`, and only that exact host, is never gated, because sign-ins to Gmail and other Google
+  services pass through it. The gate does not lead there, and going on from it to YouTube meets the gate.
