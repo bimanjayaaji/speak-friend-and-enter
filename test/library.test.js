@@ -54,6 +54,6 @@ test("starter pack: every passage is sourced, typeable, and every length is well
   for (let n = 0; n <= 8; n++) {
     const { min, max } = requirement(n);
     const count = quotes.filter((q) => effort(q.text) >= min && effort(q.text) < max).length;
-    assert.ok(count >= 20, `${count} passages for pass ${n + 1}`);
+    assert.ok(count >= 15, `${count} passages for pass ${n + 1}`);
   }
 });

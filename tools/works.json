@@ -2,8 +2,6 @@
   "kjv": { "gutenberg": 10, "title": "The Bible", "edition": "King James Version, Project Gutenberg eBook #10" },
   "aurelius": { "gutenberg": 15877, "author": "Marcus Aurelius", "title": "Thoughts (Meditations)", "edition": "Translated by George Long, Project Gutenberg eBook #15877" },
   "epictetus": { "gutenberg": 45109, "author": "Epictetus", "title": "The Enchiridion", "edition": "Translated by Thomas W. Higginson, Project Gutenberg eBook #45109" },
-  "tao": { "gutenberg": 216, "author": "Lao-Tse", "title": "Tao Te Ching", "edition": "Translated by James Legge as The Tao Teh King, Project Gutenberg eBook #216" },
-  "dhammapada": { "gutenberg": 2017, "title": "The Dhammapada", "edition": "Translated by F. Max Müller, Sacred Books of the East vol. X part I, Project Gutenberg eBook #2017" },
   "analects": { "gutenberg": 3330, "author": "Confucius", "title": "The Analects", "edition": "Translated by James Legge, The Chinese Classics, Project Gutenberg eBook #3330" },
   "imitation": { "gutenberg": 1653, "author": "Thomas à Kempis", "title": "The Imitation of Christ", "edition": "Translated by William Benham, Project Gutenberg eBook #1653" }
 }

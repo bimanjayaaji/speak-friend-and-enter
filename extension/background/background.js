@@ -200,7 +200,7 @@ const handlers = {
       })),
     );
     const works = Object.entries(engine.works).map(([key, w]) => ({
-      ...w, key, on: engine.isBookOn(key), count: engine.starter.filter((q) => q.work === key).length,
+      ...w, key, on: engine.isBookOn(key), removed: engine.isBookRemoved(key), count: engine.starter.filter((q) => q.work === key).length,
     }));
     return { sites, works, quotes: engine.state.quotes, privateWindows: await browser.extension.isAllowedIncognitoAccess() };
   },
@@ -219,6 +219,16 @@ const handlers = {
   },
   async "books:set"({ key, on }) {
     engine.setBook(key, Boolean(on), await gatedSites());
+    await save();
+    announce();
+  },
+  async "books:remove"({ key }) {
+    engine.removeBook(key, await gatedSites());
+    await save();
+    announce();
+  },
+  async "books:restore"() {
+    engine.restoreBooks();
     await save();
     announce();
   },

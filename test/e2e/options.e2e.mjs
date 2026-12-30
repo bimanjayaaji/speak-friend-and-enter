@@ -66,7 +66,7 @@ try {
   });
 
   if (shots) {
-    await b.click("#book-dhammapada");
+    await b.click("#book-epictetus");
     await b.until("mixed", () => b.run(`return document.querySelector("#all-books").indeterminate`));
     await b.screenshot(`${shots}/options.png`, true);
     await b.click("#all-books");

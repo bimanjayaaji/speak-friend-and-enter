@@ -17,6 +17,7 @@ export const emptyState = () => ({
   pending: {}, // siteId -> the passage waiting to be typed; survives reloads so reloading cannot shop for a shorter one
   quotes: [],
   booksOff: [], // keys of starter-pack books the gate must not pick from
+  booksRemoved: [], // keys of books taken off the list in settings
 });
 
 export class UserError extends Error {}
@@ -30,6 +31,18 @@ export class Engine {
     this.works = starter.works;
     this.starter = starter.quotes.map((q) => toEntry({ id: q.id, text: q.text, work: q.work, source: this.#citation(q) }));
     this.#indexOwn();
+    this.#forgetMissingBooks();
+  }
+
+  /** Saved data may still name books or passages that an update took out of the pack. */
+  #forgetMissingBooks() {
+    const passages = new Set(this.starter.map((q) => q.id));
+    const exists = (id) => id.startsWith("own:") || passages.has(id);
+    const s = this.state;
+    s.booksOff = s.booksOff.filter((k) => Object.hasOwn(this.works, k));
+    s.booksRemoved = s.booksRemoved.filter((k) => Object.hasOwn(this.works, k));
+    s.recent = s.recent.filter(exists);
+    s.pending = Object.fromEntries(Object.entries(s.pending).filter(([, p]) => p.verifiedAt || p.parts.every(({ id }) => exists(id))));
   }
 
   #citation({ work, ref }) {
@@ -115,39 +128,76 @@ export class Engine {
 
   // ---- books of the starter pack
 
-  isBookOn(key) {
-    return !this.state.booksOff.includes(key);
+  isBookRemoved(key) {
+    return this.state.booksRemoved.includes(key);
   }
 
-  /** All books are off and the owner has no quotes: the whole pack is used, so there is always something to type. */
+  isBookOn(key) {
+    return !this.isBookRemoved(key) && !this.state.booksOff.includes(key);
+  }
+
+  #anyBookOn() {
+    return Object.keys(this.works).some((key) => this.isBookOn(key));
+  }
+
+  /**
+   * No book can be used and the owner has no quotes: the whole pack is used, with
+   * the books that are off or removed, so there is always something to type.
+   */
   usesFallback() {
-    return !this.own.length && !Object.keys(this.works).some((key) => this.isBookOn(key));
+    return !this.own.length && !this.#anyBookOn();
   }
 
   #activeStarter() {
     return this.usesFallback() ? this.starter : this.starter.filter((q) => this.isBookOn(q.work));
   }
 
+  /** Books in settings that `key` stands for: one, or with null all of them. */
+  #listedBooks(key) {
+    const listed = Object.keys(this.works).filter((k) => !this.isBookRemoved(k));
+    if (key === null) return listed;
+    if (!listed.includes(key)) throw new UserError("That book is not on the list.");
+    return [key];
+  }
+
   /**
-   * Turns one book, or with `key` null all of them, on or off. Passages waiting for
-   * a site not in `openSites` are replaced when they come from a book now off.
+   * Applies a new choice, unless it would leave nothing to type. Passages waiting for
+   * a site not in `openSites` are replaced when their book can no longer be used.
    */
-  setBook(key, on, openSites = []) {
-    const all = Object.keys(this.works);
-    if (key !== null && !all.includes(key)) throw new UserError("That book is not in the starter pack.");
-    const off = all.filter((k) => (key === null || k === key ? !on : !this.isBookOn(k)));
-    if (!on && off.length === all.length && !this.own.length) {
-      throw new UserError("Add a quote of your own before turning off the last book. The gate needs something to show.");
+  #chooseBooks(choice, openSites) {
+    const { booksOff, booksRemoved } = this.state;
+    Object.assign(this.state, choice);
+    if (this.usesFallback()) {
+      Object.assign(this.state, { booksOff, booksRemoved });
+      throw new UserError("Add a quote of your own first. Without one, the gate needs at least one book that is on.");
     }
-    this.state.booksOff = off;
     for (const [siteId, pending] of Object.entries(this.state.pending)) {
-      const stale = pending.parts.some((p) => off.includes(this.starter.find((q) => q.id === p.id)?.work));
+      const works = pending.parts.map((p) => this.starter.find((q) => q.id === p.id)?.work);
+      const stale = works.some((work) => work && !this.isBookOn(work));
       if (!stale || pending.verifiedAt || openSites.includes(siteId)) continue;
-      // Not shorter than before, so the switches cannot be used to shop for a short one.
+      // Not shorter than before, so the choice cannot be used to shop for a short one.
       const parts = this.#another(pending);
       if (parts) this.#present(siteId, parts);
       else this.#presentNew(siteId);
     }
+  }
+
+  /** Turns one listed book, or with `key` null all of them, on or off. */
+  setBook(key, on, openSites = []) {
+    const books = this.#listedBooks(key);
+    const others = this.state.booksOff.filter((k) => !books.includes(k));
+    this.#chooseBooks({ booksOff: on ? others : [...others, ...books] }, openSites);
+  }
+
+  /** Takes one listed book, or with `key` null all of them, off the list. The passages stay in the extension. */
+  removeBook(key, openSites = []) {
+    this.#chooseBooks({ booksRemoved: [...this.state.booksRemoved, ...this.#listedBooks(key)] }, openSites);
+  }
+
+  /** Puts all removed books back, switched on. */
+  restoreBooks() {
+    this.state.booksOff = this.state.booksOff.filter((k) => !this.isBookRemoved(k));
+    this.state.booksRemoved = [];
   }
 
   // ---- the quote as password

@@ -15,7 +15,7 @@ const works = JSON.parse(await readFile(path("tools/works.json"), "utf8"));
 const selections = JSON.parse(await readFile(path("tools/selections.json"), "utf8"));
 const sourceUrl = (id) => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`;
 
-/** "Proverbs 3:5-6", "4.3#1-2" (sentences 1 to 2 of section 4.3) or "8.1". */
+/** "Proverbs 3:5-6", "4.3#1-2" (sentences 1 to 2 of section 4.3) or "8.16". */
 function resolve(units, ref) {
   const [place, sentenceRange] = ref.split("#");
   const range = place.match(/^(.*[:.])(\d+)-(\d+)$/) ?? place.match(/^()(\d+)-(\d+)$/);
@@ -37,8 +37,6 @@ const LABELS = {
   kjv: (p) => p,
   aurelius: (p) => `Book ${p.split(".")[0]}, section ${p.split(".")[1]}`,
   epictetus: (p) => `Chapter ${p}`,
-  tao: (p) => `Chapter ${p.split(".")[0]}, section${p.includes("-") ? "s" : ""} ${p.split(".")[1]}`,
-  dhammapada: (p) => (p.includes("-") ? `Verses ${p}` : `Verse ${p}`),
   analects: (p) => `Book ${p.split(".")[0]}, chapter ${p.split(".")[1]}`,
   imitation: (p) => `Book ${p.split(".")[0]}, chapter ${p.split(".")[1]}, section ${p.split(".")[2]}`,
 };
@@ -66,7 +64,6 @@ for (const [key, work] of Object.entries(works)) {
     let text = found;
     // Legge opens a quotation mark for every numbered paragraph of one speech.
     if (key === "analects") text = text.replace(/(?<=[.?!])' '(?=[A-Z])/g, " ").replace(/(?<=[.?!] )'(?=[A-Z])/g, "");
-    if (key === "dhammapada") text = text.replaceAll("`", "'");
     out.quotes.push({ id: `${key}:${ref}`, work: key, ref: LABELS[key](place).replace(/(\d)-(\d)/g, "$1–$2"), text });
   }
 }

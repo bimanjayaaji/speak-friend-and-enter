@@ -52,11 +52,18 @@
       </section>
 
       <section aria-labelledby="starter-title">
-        <h2 id="starter-title">Starter pack</h2>
-        <p class="soft">Public-domain texts that come with the extension. The gate never picks from a book that is off. Turning it off deletes nothing.</p>
-        <p id="books-note" role="status" hidden></p>
-        <label class="all-books"><input type="checkbox" id="all-books" class="switch" aria-describedby="books-note"> All books</label>
-        <ul id="works" class="list"></ul>
+        <h2 id="starter-title" tabindex="-1">Starter pack</h2>
+        <div id="books">
+          <p class="soft">Public-domain texts that come with the extension. The gate never picks from a book that is off or removed.</p>
+          <div class="all-books">
+            <label><input type="checkbox" id="all-books" class="switch" aria-describedby="books-note"> All books</label>
+            <button type="button" id="remove-books" class="quiet" aria-describedby="books-note">Remove all</button>
+          </div>
+          <p id="books-note" role="status" hidden></p>
+          <ul id="works" class="list"></ul>
+        </div>
+        <p id="no-books" class="soft" hidden></p>
+        <button type="button" id="restore-books" class="quiet" hidden>Restore default books</button>
       </section>
 
       <section aria-labelledby="privacy-title">

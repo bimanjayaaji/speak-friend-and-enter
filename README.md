@@ -42,12 +42,13 @@ again. Removing the add-on in `about:addons` or `about:debugging` clears it, so 
   up to 480. The count is shared by all sites and starts over at local midnight.
 - **Your quotes** are picked up to 70% of the time when they fit; short ones are joined. Quotes over 800
   characters are normally too long to be picked.
-- **Books:** each book of the starter pack has a switch in Settings, and one switch covers them all. The gate never
-  picks from a book that is off; nothing is deleted. A gate already open keeps its quote, the next one follows the
-  switches. The last book can only be turned off once you have a quote of your own.
-- **Only your own quotes:** with all books off, several are joined to reach the length needed. If all of them
-  together are too short, the gate asks for what there is. If you delete your last quote while all books are off,
-  the gate uses the whole starter pack until you add a quote or turn a book on.
+- **Books:** each book of the starter pack can be switched off or removed in Settings, one at a time or all at once.
+  The gate never picks from a book that is off or removed. A gate already open keeps its quote; the next one follows
+  the change. The passages stay inside the extension, so “Restore default books” brings removed books back, switched
+  on. Without a quote of your own, the last book that is on can be neither switched off nor removed.
+- **Only your own quotes:** with all books off or removed, several are joined to reach the length needed. If all of them
+  together are too short, the gate asks for what there is. If you delete your last quote then, the gate
+  uses the whole starter pack until you add a quote, turn a book on or restore the books. Removed books stay off the list.
 - A typed quote is good for ten minutes, so passes can't be saved up. Setting the clock back ends a pass.
 
 ### Import format
@@ -83,7 +84,7 @@ the history cache. If access to a site is missing, Settings, the popup and a red
 
 ## Quotes in the starter pack
 
-610 passages, extracted by `tools/build-quotes.mjs` from Project Gutenberg texts; none are typed from memory.
+440 passages, extracted by `tools/build-quotes.mjs` from Project Gutenberg texts; none are typed from memory.
 Each has a precise reference. `extension/data/starter.json` records edition, address and SHA-256 of each source.
 
 | Work | Translation | Source |
@@ -91,8 +92,6 @@ Each has a precise reference. `extension/data/starter.json` records edition, add
 | The Bible | King James Version | [#10](https://www.gutenberg.org/ebooks/10) |
 | Marcus Aurelius, Thoughts | George Long | [#15877](https://www.gutenberg.org/ebooks/15877) |
 | Epictetus, The Enchiridion | Thomas W. Higginson | [#45109](https://www.gutenberg.org/ebooks/45109) |
-| Tao Te Ching | James Legge | [#216](https://www.gutenberg.org/ebooks/216) |
-| The Dhammapada | F. Max Müller | [#2017](https://www.gutenberg.org/ebooks/2017) |
 | Confucius, The Analects | James Legge | [#3330](https://www.gutenberg.org/ebooks/3330) |
 | Thomas à Kempis, The Imitation of Christ | William Benham | [#1653](https://www.gutenberg.org/ebooks/1653) |
 
@@ -119,7 +118,7 @@ The browser tests work in `e2e-tmp/` and never use your own profile.
 ## Known limits
 
 - Removing a site, or the extension, takes effect at once.
-- With all books off and only a short quote or two of your own, there is little to type and passages cannot get longer.
+- With no book in use and only a short quote or two of your own, there is little to type and passages cannot get longer.
 - A page that asks “Leave this page?” can hold its tab open; the gate asks again every 15 seconds.
 - `accounts.youtube.com`, and only that exact host, is never gated, because sign-ins to Gmail and other Google
   services pass through it. The gate does not lead there, and going on from it to YouTube meets the gate.

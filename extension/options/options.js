@@ -85,18 +85,42 @@ siteForm.addEventListener("submit", async (event) => {
 // ---- starter pack
 
 const allBooks = $("#all-books");
+const removeAll = $("#remove-books");
+const restore = $("#restore-books");
+const bookPart = (key, part) => document.getElementById(`${part}-${key}`);
 
-async function setBook(key, on) {
+async function changeBooks(type, data) {
   let problem = "";
   try {
-    await ask("books:set", { key, on });
+    await ask(type, data);
   } catch (e) {
     problem = e.message;
   }
   await refresh();
   if (problem) showBooksNote(problem);
 }
+
+/** Moves the keyboard focus to the first of these that can take it. */
+const focusOn = (...nodes) => [...nodes, $("#starter-title")].find((n) => n && !n.disabled && n.checkVisibility()).focus();
+
+const setBook = (key, on) => changeBooks("books:set", { key, on });
 allBooks.addEventListener("change", () => setBook(null, allBooks.checked));
+
+/** After a removal the focus goes to the next book's button, or the one before. */
+async function removeBook(key) {
+  const listed = state.works.filter((w) => !w.removed).map((w) => w.key);
+  const at = listed.indexOf(key);
+  await changeBooks("books:remove", { key });
+  focusOn(...[key, ...listed.slice(at + 1), ...listed.slice(0, at).reverse()].map((k) => bookPart(k, "remove")), restore);
+}
+removeAll.addEventListener("click", async () => {
+  await changeBooks("books:remove", { key: null });
+  focusOn(restore);
+});
+restore.addEventListener("click", async () => {
+  await changeBooks("books:restore");
+  focusOn(removeAll, allBooks);
+});
 
 function showBooksNote(text) {
   $("#books-note").textContent = text;
@@ -108,33 +132,51 @@ function buildBooks() {
   $("#works").replaceChildren(
     ...state.works.map((w) => {
       const id = `book-${w.key}`;
+      const title = [w.author, w.title].filter(Boolean).join(", ");
       const input = el("input", { type: "checkbox", className: "switch", id, value: w.key });
+      const remove = button("Remove", () => removeBook(w.key), { id: `remove-${w.key}`, ariaLabel: `Remove ${title}` });
+      const why = el("p", { id: `why-${w.key}`, hidden: true }, "This is the last book the gate can use. Add a quote of your own before turning it off or removing it.");
       input.setAttribute("role", "switch");
-      input.setAttribute("aria-describedby", "books-note");
+      for (const control of [input, remove]) control.setAttribute("aria-describedby", why.id);
       input.addEventListener("change", () => setBook(w.key, input.checked));
       return el("li", {}, input, el("div", { className: "body" },
-        el("label", { htmlFor: id }, [w.author, w.title].filter(Boolean).join(", ")),
-        el("p", { className: "soft" }, `${w.edition}. ${w.count} passages.`)),
-        el("a", { href: w.url, target: "_blank", rel: "noopener noreferrer" }, "Source"));
+        el("label", { htmlFor: id }, title),
+        el("p", { className: "soft" }, `${w.edition}. ${w.count} passages.`),
+        why),
+        el("div", { className: "book-actions" },
+          el("a", { href: w.url, target: "_blank", rel: "noopener noreferrer", ariaLabel: `Source of ${title}` }, "Source"),
+          remove));
     }),
   );
 }
 
 function renderBooks() {
   if (!$("#works").children.length) buildBooks();
-  const on = state.works.filter((w) => w.on).length;
+  const listed = state.works.filter((w) => !w.removed);
+  const on = listed.filter((w) => w.on).length;
   const noOwn = state.quotes.length === 0;
-  for (const { key, on: isOn } of state.works) {
-    const input = document.getElementById(`book-${key}`);
-    input.checked = isOn;
-    input.disabled = noOwn && isOn && on === 1;
+  for (const { key, on: isOn, removed } of state.works) {
+    const isLast = noOwn && isOn && on === 1;
+    bookPart(key, "book").closest("li").hidden = removed;
+    bookPart(key, "book").checked = isOn;
+    bookPart(key, "book").disabled = isLast;
+    bookPart(key, "remove").disabled = isLast || (noOwn && on === 0);
+    bookPart(key, "why").hidden = !isLast;
   }
-  allBooks.checked = on === state.works.length;
-  allBooks.indeterminate = on > 0 && on < state.works.length;
+  allBooks.checked = on === listed.length;
+  allBooks.indeterminate = on > 0 && on < listed.length;
   allBooks.disabled = noOwn && allBooks.checked;
-  if (noOwn && on === 0) showBooksNote("All books are off and you have no quotes of your own. So that there is something to type, the gate uses the whole starter pack until you add a quote or turn a book on.");
-  else if (noOwn && on === 1) showBooksNote("This is the last book that is on. The gate needs something to show, so add a quote of your own before turning it off.");
-  else if (noOwn) showBooksNote("At least one book stays on until you add a quote of your own, because the gate needs something to show.");
+  removeAll.disabled = noOwn;
+
+  $("#books").hidden = !listed.length;
+  $("#no-books").hidden = listed.length > 0;
+  $("#no-books").textContent = noOwn
+    ? "You removed all books and have no quotes of your own, so for now the gate uses the whole starter pack."
+    : "You removed all books. The gate uses only your own quotes.";
+  restore.hidden = listed.length === state.works.length;
+
+  if (noOwn && on === 0) showBooksNote("No book is on and you have no quotes of your own. So that there is something to type, the gate uses the whole starter pack until you add a quote or turn a book on. Until then no book can be removed.");
+  else if (noOwn) showBooksNote("To turn off or remove all books, add a quote of your own first. The gate always needs something to show.");
   else if (on === 0) showBooksNote("The gate shows only your own quotes. With few of them it joins several, or uses the longest there is.");
   else showBooksNote("");
 }

@@ -130,40 +130,6 @@ export function parseEpictetus(text) {
   return units;
 }
 
-export function parseDhammapada(text) {
-  const units = {};
-  let verse = 0;
-  for (const p of paragraphs(text)) {
-    const m = p.match(/^(\d+)(?:, \d+)*\. /);
-    if (m && Number(m[1]) >= verse) {
-      verse = Number(m[1]);
-      units[verse] = clean(p.replace(/^[\d, ]+\. /, ""));
-    }
-  }
-  return units;
-}
-
-export function parseTao(text) {
-  // Chapters are separated by two blank lines, sections inside them by one.
-  const units = {};
-  let chapter = 0;
-  for (const block of text.split(/\n(?:[ \t]*\n){2,}/)) {
-    const ch = block.match(/^(?:Ch\. )?(\d+)\.\s/);
-    if (!ch || Number(ch[1]) !== chapter + 1) continue;
-    chapter += 1;
-    let section = 1;
-    const rest = block.slice(ch[0].length).replace(/^\s*1\.\s/, "");
-    for (const p of paragraphs(rest)) {
-      const s = p.match(/^(\d+)\.(?:\s|$)/);
-      const isNext = s && Number(s[1]) === section + 1;
-      if (isNext) section += 1;
-      const key = `${chapter}.${section}`;
-      units[key] = clean(`${units[key] ?? ""} ${isNext ? p.slice(s[0].length) : p}`);
-    }
-  }
-  return units;
-}
-
 export function parseAnalects(text) {
   const units = {};
   for (const part of text.split(/\nBOOK (?=[IVX]+\.)/).slice(1)) {
@@ -202,8 +168,6 @@ export const PARSERS = {
   kjv: parseBible,
   aurelius: parseAurelius,
   epictetus: parseEpictetus,
-  dhammapada: parseDhammapada,
-  tao: parseTao,
   analects: parseAnalects,
   imitation: parseImitation,
 };
