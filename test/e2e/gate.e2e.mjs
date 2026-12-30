@@ -1,0 +1,210 @@
+// Drives the real extension in the installed Firefox, in a throwaway profile,
+// against the real sites (signed out). Takes about 90 seconds: it waits for a
+// real one-minute pass to run out.
+import { assert, checklist, freshWorkDir, KEYS, ROOT, sleep, startBrowser, WORK } from "./driver.mjs";
+
+const shots = process.argv.includes("--screenshots") ? `${ROOT}docs/screenshots` : null;
+const YT = "https://www.youtube.com/";
+const IG = "https://www.instagram.com/";
+const SIGN_IN = "https://accounts.youtube.com/accounts/CheckConnection";
+const { check, finish } = checklist();
+freshWorkDir();
+const b = await startBrowser({ prefs: { "ui.systemUsesDarkTheme": 0 } });
+
+const isGate = (url) => url.includes("/gate/gate.html?url=");
+const atGate = () =>
+  b.until("gate", async () => {
+    const url = await b.url();
+    if (!isGate(url)) throw new Error(`at ${url}`);
+    return true;
+  });
+const quote = () => b.until("a quote", () => b.run(`return document.querySelector("#typing:not([hidden])") && [...document.querySelectorAll("blockquote")].map(q => q.textContent).join(" ")`));
+const visible = (css) => b.until(css, () => b.run(`const e = document.querySelector(arguments[0]); return Boolean(e && e.checkVisibility())`, css));
+const text = (css) => b.run(`return document.querySelector(arguments[0]).textContent`, css);
+/** Types like a person who ignores capitals and punctuation. */
+const plain = (s) => s.toLowerCase().replace(/['’‘]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const typeQuote = async () => {
+  await b.type("#typed", plain(await quote()));
+  await b.type("#typed", KEYS.enter);
+  await visible("#picker");
+};
+const badge = () => b.chrome(`return document.querySelector("#wisdom-gate_wisdom-gate_local-BAP").getAttribute("badge") ?? ""`);
+const open = async (url) => {
+  await b.use(await b.newTab());
+  await b.go(url);
+  return b.tab();
+};
+const shot = (name, full) => shots && b.screenshot(`${shots}/${name}.png`, full);
+
+try {
+  console.log(`Firefox ${b.version}`);
+  await b.size(1100, 800);
+  const first = await b.tab();
+  await b.go(YT);
+  await b.until("YouTube loads without the extension", async () => (await b.url()).startsWith(YT) && (await b.run("return document.readyState")) === "complete", 30000);
+  const signIn = await open(SIGN_IN);
+  await b.until("sign-in host", async () => (await b.url()).startsWith("https://accounts.youtube.com/"));
+  await b.use(first);
+  await b.install(`${ROOT}extension`);
+
+  await check("a tab that was already open goes to the gate", () => atGate());
+  await check("accounts.youtube.com is left alone, already open or newly loaded", async () => {
+    await b.use(signIn);
+    assert((await b.url()) === SIGN_IN, await b.url());
+    await b.go(`${SIGN_IN}?again`);
+    await b.until("new load", async () => (await b.url()) === `${SIGN_IN}?again`);
+    await sleep(500);
+    assert((await b.url()) === `${SIGN_IN}?again`, await b.url());
+    await b.closeTab();
+    await b.use(first);
+  });
+  const base = (await b.url()).split("gate/gate.html")[0];
+
+  for (const url of [YT + "shorts/abc", IG + "reels/", "https://youtu.be/dQw4w9WgXcQ", "https://m.youtube.com/", "https://x.accounts.youtube.com/"]) {
+    await check(`${url} opens the gate`, async () => {
+      await b.go("about:blank");
+      await b.until("blank page", async () => (await b.url()) === "about:blank");
+      await b.go(url);
+      await atGate();
+      assert(new URL(await b.url()).searchParams.get("url") === url, "original address lost");
+    });
+  }
+
+  await check("the gate refuses addresses that are not on a gated site", async () => {
+    for (const bad of ["https://example.com/", "javascript:alert(1)", "https://youtube.com.example.com/", "https://youtube.com@example.com/", SIGN_IN]) {
+      await b.go(`${base}gate/gate.html?url=${encodeURIComponent(bad)}`);
+      await b.until(bad, async () => (await text("#title")) === "There is no gate here");
+      const replies = await b.runAsync(
+        `const out = []; for (const type of ["gate:open", "gate:submit", "gate:start"]) out.push(await browser.runtime.sendMessage({ type, url: arguments_[0], minutes: 5 })); return out;`, bad);
+      assert(replies[0].value.site === null && !replies[1].ok && !replies[2].ok, JSON.stringify(replies));
+    }
+  });
+
+  await b.go(YT + "feed/trending?x=1#top");
+  await atGate();
+  await check("a wrong quote is refused and the mistake is shown", async () => {
+    const words = plain(await quote()).split(" ");
+    await shot("gate");
+    await b.type("#typed", `${words[0]} ${words[1]} wrongword`);
+    const status = await text("#status");
+    assert(/^Word 3 should be/.test(status), status);
+    await shot("gate-mistake");
+    await b.type("#typed", KEYS.enter);
+    await sleep(400);
+    assert(!(await b.run(`return document.querySelector("#picker").checkVisibility()`)), "picker opened");
+    const { value } = await b.runAsync(`const o = await browser.runtime.sendMessage({ type: "gate:open", url: arguments_[0] });
+      return browser.runtime.sendMessage({ type: "gate:submit", url: arguments_[0], challengeId: o.value.challenge.id, typed: "wrong" })`, YT);
+    assert(value.ok === false, "background accepted a wrong quote");
+    const start = await b.runAsync(`return browser.runtime.sendMessage({ type: "gate:start", url: arguments_[0], minutes: 5 })`, YT);
+    assert(!start.ok, "background started a pass without a quote");
+    return status;
+  });
+
+  await check("pasting is blocked", async () => {
+    await b.clear("#typed");
+    await b.type("#typed", `copied${KEYS.ctrl}ac${KEYS.null}`);
+    await b.type("#typed", `x${KEYS.ctrl}v${KEYS.null}`);
+    const value = await b.run(`return document.querySelector("#typed").value`);
+    assert(value === "x", `field contains "${value}"`);
+    assert(/Pasting is off/.test(await text("#notice")), "no explanation");
+  });
+
+  await check("a different quote is never shorter, and reloading keeps the quote", async () => {
+    const before = plain(await quote());
+    await b.click("#swap");
+    const after = await b.until("new quote", async () => plain(await quote()) !== before && plain(await quote()));
+    assert(after.length >= before.length, `${before.length} -> ${after.length}`);
+    await b.go(await b.url());
+    await sleep(700);
+    assert(plain(await quote()) === after, "reload changed the quote");
+    return `${before.length} -> ${after.length} characters`;
+  });
+
+  const firstLength = plain(await quote()).length;
+  let started;
+  await check("the right quote opens the time picker, and the pass leads to the original address", async () => {
+    await typeQuote();
+    await shot("time-picker");
+    await b.click("#custom");
+    await b.type("#custom", "1");
+    started = Date.now();
+    await b.click("#enter");
+    await b.until("YouTube", async () => (await b.url()).startsWith(YT), 20000);
+  });
+
+  await check("the badge counts up", async () => {
+    const one = await b.until("badge", badge);
+    await sleep(2500);
+    const two = await badge();
+    assert(/^\d+s$/.test(one) && parseInt(two) > parseInt(one), `${one} -> ${two}`);
+    return `${one} -> ${two}`;
+  });
+
+  const ig = await open(IG);
+  await check("the other site stays gated and now needs a longer quote", async () => {
+    await atGate();
+    assert((await badge()) === "", "badge shown on the gate");
+    const length = plain(await quote()).length;
+    assert(length >= 130, String(length));
+    return `at least ${firstLength > 130 ? 130 : firstLength} -> ${length} characters`;
+  });
+
+  await typeQuote();
+  await b.click("#presets label:nth-child(2) input");
+  await b.click("#enter");
+  await b.until("Instagram", async () => (await b.url()).startsWith(IG), 20000);
+  const ig2 = await open(IG + "explore/");
+  await b.until("second Instagram tab", async () => (await b.url()).startsWith(IG), 20000);
+  // Leaves a page in the history that can come back without a request.
+  await sleep(1500);
+  await b.go("https://example.com/");
+  await b.until("example.com", async () => (await b.url()).startsWith("https://example.com"));
+
+  await check("the toolbar popup shows time passed and the chosen length", async () => {
+    await b.use(first);
+    await b.chrome(`document.querySelector("#wisdom-gate_wisdom-gate_local-BAP").click()`);
+    const content = await b.until("popup", () => b.chrome(`const p = document.querySelector("#customizationui-widget-panel, panel[viewId]"); return p?.state === "open" && p.querySelector("browser")?.currentURI.spec`));
+    await b.chrome(`document.querySelector("#customizationui-widget-panel").hidePopup()`);
+    await b.use(await b.newTab());
+    await b.go(`${base}popup/popup.html`);
+    await visible("section");
+    const all = await b.run(`return document.body.innerText`);
+    assert(/Instagram/.test(all) && /of 10 minutes/.test(all) && /YouTube/.test(all) && /of 1 minute,/.test(all), all);
+    assert(content.endsWith("popup/popup.html"), content);
+    if (shots) await b.shootElement("body", `${shots}/popup.png`);
+  });
+
+  await check("“I’m done” sends every tab of that site back to the gate", async () => {
+    await b.run(`[...document.querySelectorAll("section")].find(s => s.innerText.includes("Instagram")).querySelector("button").click()`);
+    await sleep(800);
+    await b.use(ig);
+    await atGate();
+    await b.use(first);
+    assert((await b.url()).startsWith(YT), "the YouTube pass was ended too");
+  });
+
+  await check("going back to a page from the history cache is gated", async () => {
+    await b.use(ig2);
+    await b.back();
+    await atGate();
+  });
+
+  const second = await open(YT + "feed/history");
+  await check("when time is up every tab returns to the gate by itself", async () => {
+    await b.until("second YouTube tab", async () => (await b.url()).includes("youtube.com"), 20000);
+    assert(Date.now() - started < 55000, "too slow to observe the running pass");
+    assert(!isGate(await b.url()), "gated during the pass");
+    await b.until("expiry", async () => isGate(await b.url()), 70000);
+    const after = (Date.now() - started) / 1000;
+    await b.use(first);
+    await atGate();
+    assert(after > 58 && after < 66, `after ${after}s`);
+    return `after ${after.toFixed(1)}s`;
+  });
+  assert(second, "tab");
+} catch (error) {
+  await check("test run", () => Promise.reject(error));
+} finally {
+  await b.quit();
+}
+finish();
