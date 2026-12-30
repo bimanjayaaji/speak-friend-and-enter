@@ -36,6 +36,8 @@ again. Removing the add-on in `about:addons` or `about:debugging` clears it, so 
   Players embedded in other sites keep working. Add or change sites in Settings; Firefox asks you to allow each new address.
 - **Typing:** capitals, punctuation, quote marks, dashes, accents and extra spaces don't matter. Words do.
   Pasting and dropping are off. Reloading keeps the same quote; “Different quote” is never shorter.
+- **Leaving:** “Close this tab” is the main button while you type. Enter in the text field always submits the quote, and
+  “Continue” is highlighted once every word matches.
 - **Time:** 5, 10, 15 or 30 minutes, or 1 to 60. The badge shows time *passed*: seconds in the first minute,
   then minutes. A notification comes one minute before the end (not for a one-minute pass).
 - **Longer each time:** the first pass of the day needs at least 80 typed characters, each later one 50 more,

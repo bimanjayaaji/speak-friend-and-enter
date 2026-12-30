@@ -112,7 +112,7 @@ try {
   await check("no percentage while typing, and no message moves the page", async () => {
     // Where things are with the message, and with it taken out for a moment.
     const layouts = () => b.run(`
-      const tops = () => ["h1", "#quote", "#typed", "#hint", "#swap"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)).join();
+      const tops = () => ["h1", "#quote", "#typed", "#hint", "#typing .leave", "#continue", "#swap"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)).join();
       const box = document.querySelector("#messages");
       const shown = tops();
       const kept = [...box.childNodes];
@@ -148,6 +148,63 @@ try {
     await b.clear("#typed");
   });
 
+  await check("closing is the main button, well away from the field; Continue shows when it is ready", async () => {
+    const boxes = () => b.run(`return Object.fromEntries(["#typed", "#hint", "#typing .leave", "#continue", "#swap"].map((s) => {
+      const e = document.querySelector(s), r = e.getBoundingClientRect(), c = getComputedStyle(e);
+      return [s, { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height, size: parseFloat(c.fontSize), fill: c.backgroundColor, edge: c.borderTopColor, ink: c.color }];
+    }))`);
+    const place = (all) => JSON.stringify(Object.values(all).map(({ left, top, right, bottom }) => [left, top, right, bottom]));
+    const words = plain(await quote());
+    const gaps = [];
+    for (const width of [1100, 450, 320]) {
+      await b.size(width, 800);
+      await b.clear("#typed");
+      await b.type("#typed", words.slice(0, -1));
+      const before = await boxes();
+      const { "#typed": field, "#hint": hint, "#typing .leave": close, "#continue": go, "#swap": swap } = before;
+      assert(close.left === field.left && close.right === field.right, `${width}: not as wide as the field`);
+      assert(close.top >= hint.bottom && go.top > close.bottom, `${width}: wrong order`);
+      assert(go.top === swap.top, `${width}: Continue and Different quote are not in one row`);
+      assert(close.height > go.height && close.size > go.size && close.fill !== go.fill && go.fill === swap.fill, `${width}: not the main button`);
+      assert(close.top - field.bottom >= 60, `${width}: only ${close.top - field.bottom}px below the field`);
+      gaps.push(Math.round(close.top - field.bottom));
+      await b.type("#typed", words.slice(-1));
+      const after = await boxes();
+      assert(await b.run(`return document.querySelector("#continue").matches(".ready")`), "not ready");
+      assert(after["#continue"].edge === close.fill && after["#continue"].ink === close.fill && go.ink !== close.fill, "Continue does not look ready");
+      assert(place(after) === place(before), `${width}: ${place(before)} -> ${place(after)}`);
+      await b.type("#typed", " extra");
+      assert(!(await b.run(`return document.querySelector("#continue").matches(".ready")`)), "still ready with an extra word");
+    }
+    await b.size(1100, 800);
+    await b.clear("#typed");
+    return `${gaps.join(", ")}px between field and button`;
+  });
+
+  await check("Tab goes to Close, Continue, Different quote; Enter in the field never closes; the button does", async () => {
+    const at = () => b.run(`const e = document.activeElement; return e.id || e.className`);
+    const order = [];
+    await b.run(`document.querySelector("#typed").focus()`);
+    for (const from of ["#typed", "#typing .leave", "#continue"]) {
+      await b.type(from, "\uE004");
+      order.push(await at());
+    }
+    assert(order.join() === "leave primary,continue,swap", order.join());
+    const here = await b.tab();
+    const count = () => b.chrome("return gBrowser.tabs.length");
+    const tabs = await count();
+    for (const keys of [KEYS.enter, `wrong${KEYS.enter}`]) await b.type("#typed", keys);
+    await sleep(300);
+    assert((await count()) === tabs && (await at()) === "typed", "Enter left the field or closed the tab");
+    await b.clear("#typed");
+    await open(IG);
+    await visible("#typing");
+    assert((await count()) === tabs + 1, "no new tab");
+    await b.click("#typing .leave");
+    await b.until("closed", async () => (await count()) === tabs);
+    await b.use(here);
+  });
+
   await check("a different quote is never shorter, and reloading keeps the quote", async () => {
     const before = plain(await quote());
     await b.click("#swap");
@@ -163,6 +220,8 @@ try {
   let started;
   await check("the right quote opens the time picker, and the pass leads to the original address", async () => {
     await typeQuote();
+    const [edge, fill] = await b.run(`const s = getComputedStyle(document.querySelector("#picker .leave")); return [s.borderTopColor, s.backgroundColor]`);
+    assert(!/, 0\)$/.test(edge) && /, 0\)$/.test(fill), `Close is not an outlined button: ${edge}, ${fill}`);
     await shot("time-picker");
     await b.click("#custom");
     await b.type("#custom", "1");

@@ -52,6 +52,7 @@ const faint = () => b.run(`
     if (s.opacity !== "1") out.push("see-through " + e.id);
     if ([...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.matches("textarea")) need("text", e, s.color, behind(e), 4.5);
     if (e.matches("textarea, input[type=text], input[type=number]")) need("edge", e, s.borderTopColor, behind(e.parentElement), 3);
+    if (e.matches(".leave, #swap, #continue")) need("button edge", e, s.borderTopColor, behind(e.parentElement), 3);
     if (e.placeholder) {
       const p = getComputedStyle(e, "::placeholder");
       if (p.opacity !== "1") out.push("see-through placeholder");
@@ -193,6 +194,12 @@ try {
     await b.type("#typed", "wrongword");
     await b.until("mistake", () => b.run(`return document.querySelector(".wrong") !== null`));
     return both("gate", "gate-mistake", "#typed");
+  });
+  await check("gate with every word typed: readable in both", async () => {
+    await b.clear("#typed");
+    await b.type("#typed", await b.run(`return [...document.querySelectorAll("blockquote")].map((q) => q.textContent).join(" ")`));
+    await b.until("ready", () => b.run(`return document.querySelector("#continue.ready") !== null`));
+    return both("gate", "gate-ready", "#continue");
   });
   await check("time picker: readable in both", async () => {
     await b.clear("#typed");

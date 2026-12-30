@@ -98,6 +98,7 @@ function update() {
   paint(result);
   const status = $("#status");
   $("#progress").value = result.total ? result.matched / result.total : 0;
+  $("#continue").classList.toggle("ready", result.complete);
   status.className = result.complete ? "ok" : result.error ? "error" : "";
   if (result.complete) status.textContent = "All words match. Press Enter to continue.";
   else if (result.error?.kind === "extra") status.textContent = `There is more here than in the quote: “${clip(result.error.typed)}”.`;

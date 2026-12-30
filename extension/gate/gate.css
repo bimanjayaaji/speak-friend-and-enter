@@ -24,6 +24,12 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
 #hint { margin: 0.1rem 0 0; font-size: 0.875rem; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.4rem; }
+.actions button:not(.primary, :hover) { border-color: var(--field-line); }
+/* Leaving is the main choice while typing; the messages and hint keep it away from the text field. */
+#typing .leave { display: block; width: 100%; margin-top: 1.4rem; padding-block: 0.9rem; font-size: 1.15rem; }
+#typing .actions { margin-top: 0.7rem; }
+/* All words match. The second line of the border is a shadow, so nothing moves. */
+#typing #continue.ready { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 
 fieldset { margin: 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: 0.9rem; font: 600 1.35rem/1.3 var(--serif); }
