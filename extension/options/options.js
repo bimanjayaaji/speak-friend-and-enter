@@ -1,3 +1,4 @@
+import { EXAMPLE } from "../lib/library.js";
 import { parseDomain, patternsFor } from "../lib/urls.js";
 import { $, ask, el, onChanged } from "../shared/ui.js";
 
@@ -265,16 +266,20 @@ $("#file").addEventListener("change", async ({ target }) => {
     );
     await refresh();
   } catch (e) {
-    report(el("p", { className: "error" }, e.message));
+    $("#import-help").open = true;
+    report(el("p", { className: "error" }, `Nothing was imported. ${e.message}`), el("p", {}, "The help below shows what the file should look like."));
   }
   target.value = "";
 });
 
-$("#export").addEventListener("click", async () => {
-  const href = URL.createObjectURL(new Blob([await ask("quotes:export")], { type: "application/json" }));
-  el("a", { href, download: "speak-friend-and-enter-quotes.json" }).click();
+function download(name, json) {
+  const href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  el("a", { href, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
-});
+}
+$("#export").addEventListener("click", async () => download("speak-friend-and-enter-quotes.json", await ask("quotes:export")));
+$("#download-example").addEventListener("click", () => download("example-quotes.json", EXAMPLE));
+$("#example").textContent = EXAMPLE.trim();
 
 onChanged(refresh);
 refresh();

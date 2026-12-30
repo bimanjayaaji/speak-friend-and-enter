@@ -1,12 +1,16 @@
 // Options page: own quotes, import, export, sites and site access. About 20 seconds.
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { EXAMPLE } from "../../extension/lib/library.js";
 import { assert, checklist, freshWorkDir, KEYS, ROOT, sleep, startBrowser, WORK } from "./driver.mjs";
 
 const shots = process.argv.includes("--screenshots") ? `${ROOT}docs/screenshots` : null;
 const { check, finish } = checklist();
 freshWorkDir();
 // Firefox's own permission question cannot be clicked from a test; this pref answers it with "Allow".
-const b = await startBrowser({ prefs: { "extensions.webextOptionalPermissionPrompts": false } });
+const b = await startBrowser({ prefs: {
+  "extensions.webextOptionalPermissionPrompts": false,
+  "browser.download.folderList": 2, "browser.download.dir": `${WORK}/tmp`, "browser.download.useDownloadDir": true,
+} });
 const body = () => b.run("return document.body.innerText");
 const fill = async (form, values) => {
   for (const [name, value] of Object.entries(values)) {
@@ -104,12 +108,49 @@ try {
     assert(!(await b.runAsync(`return browser.permissions.contains({ origins: ["*://*.example.com/*"] })`)), "access kept");
   });
 
+  await check("the import help opens by keyboard; its example downloads and imports", async () => {
+    const open = () => b.run(`return document.querySelector("#import-help").open`);
+    assert(!(await open()), "open from the start");
+    await b.type("#import-help summary", KEYS.enter);
+    await b.until("open", open);
+    assert((await b.run(`return document.querySelector("#example").textContent`)) === EXAMPLE.trim(), "another example is shown");
+    await b.type("#download-example", KEYS.enter);
+    const file = `${WORK}/tmp/example-quotes.json`;
+    await b.until("download", () => existsSync(file) && readFileSync(file, "utf8") === EXAMPLE);
+    await b.type("#file", file);
+    await see("Added 2. Skipped 0 you already had and 0 that could not be read.");
+    await b.type("#file", file);
+    await see("Added 0. Skipped 2 you already had and 0 that could not be read.");
+  });
+
+  await check("a file that cannot be read is explained, and the help opens", async () => {
+    const said = [];
+    for (const [name, content, expected] of [
+      ["comma", EXAMPLE.replace("},", "}"), /not valid JSON\. Look at line 7 and the line before it/],
+      ["curly", EXAMPLE.replace('"text": "Write your first quote here."', "“text”: “Hello”"), /Look at line 3 and/],
+      ["first line", "[1,", /not valid JSON\. Look at line 1: a comma/],
+      ["words", "My favourite quotes", /This is not a JSON file\. Only JSON can be imported/],
+      ["empty", "", /The file is empty\./],
+      ["single", '{ "text": "Alone" }', /no list of quotes/],
+    ]) {
+      await b.run(`document.querySelector("#import-help").open = false; document.querySelector("#report").replaceChildren()`);
+      writeFileSync(`${WORK}/${name}.json`, content);
+      await b.type("#file", `${WORK}/${name}.json`);
+      const text = await b.until(name, () => b.run(`return document.querySelector("#report").innerText`));
+      assert(/^Nothing was imported\. /.test(text) && expected.test(text) && /The help below/.test(text), `${name}: ${text}`);
+      assert(await b.run(`return document.querySelector("#example").checkVisibility()`), `${name}: help closed`);
+      said.push(text);
+    }
+    return said[0].split("\n")[0];
+  });
+
   await check("no page overflows sideways in a narrow window", async () => {
     await b.go("about:blank");
     await b.size(450, 800);
     for (const page of ["options/options.html", `gate/gate.html?url=${encodeURIComponent("https://www.instagram.com/")}`]) {
       await b.go(base + page);
       await sleep(900);
+      await b.run(`for (const d of document.querySelectorAll("details")) d.open = true`);
       const [scroll, client] = await b.run("return [document.documentElement.scrollWidth, document.documentElement.clientWidth]");
       assert(scroll <= client, `${page}: ${scroll} > ${client}`);
     }

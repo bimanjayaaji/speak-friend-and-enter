@@ -40,6 +40,33 @@
           <input type="file" id="file" accept=".json,application/json" hidden>
         </div>
         <div id="report" role="status"></div>
+        <details id="import-help">
+          <summary>What should the file look like?</summary>
+          <p>Only JSON files can be imported, not Word, PDF or spreadsheet files. JSON is plain text with a fixed layout, like this:</p>
+          <pre id="example"></pre>
+          <p>The easy way: download the example, open it in a plain text editor, put your own words between the quotation marks, save it and choose Import JSON.</p>
+          <button type="button" id="download-example">Download example file</button>
+          <h3>What each quote can have</h3>
+          <ul>
+            <li><b>text</b>, required: the quote, with at least one word and up to 2,000 characters.</li>
+            <li><b>source</b>, optional: up to 300 characters.</li>
+            <li><b>tags</b>, optional: up to 20, each up to 40 characters. Keep the square brackets, even around one tag.</li>
+          </ul>
+          <h3>Keep the layout</h3>
+          <ul>
+            <li>All quotes stand between one [ and one ]. Each quote stands between { and }.</li>
+            <li>Put a comma between two quotes, but none after the last one.</li>
+            <li>Use straight quotation marks (") around words, not curly ones (“ ”). For a straight one inside a quote, write \".</li>
+            <li>Write each quote on one line, without pressing Enter inside it.</li>
+          </ul>
+          <h3>What importing does</h3>
+          <ul>
+            <li>It adds to the quotes you have. Nothing is replaced or deleted.</li>
+            <li>A quote you already have is skipped, also when only capitals or punctuation differ.</li>
+            <li>You can have up to 5,000 quotes, and a file can have up to 5 million characters.</li>
+            <li>A file made with Export JSON can be imported too.</li>
+          </ul>
+        </details>
         <form id="quote-form" class="card" hidden>
           <h3 id="quote-form-title"></h3>
           <label>Quote <textarea name="text" rows="4" maxlength="2000" required></textarea></label>

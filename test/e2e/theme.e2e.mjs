@@ -1,5 +1,6 @@
 // The light and dark theme on every page, with Firefox set to the opposite one. About 30 seconds.
 // With --screenshots it also writes pictures to look at into e2e-tmp/.
+import { writeFileSync } from "node:fs";
 import { assert, checklist, freshWorkDir, KEYS, ROOT, startBrowser, WORK } from "./driver.mjs";
 
 const ID = "wisdom-gate@wisdom-gate.local";
@@ -60,7 +61,7 @@ const faint = () => b.run(`
       need("switch edge", e, s.borderTopColor, behind(e.parentElement), 3);
       need("switch knob", e, getComputedStyle(e, "::before").backgroundColor, s.backgroundColor, 3);
     }
-    if (e.matches("button, input, textarea, a") && !e.disabled) {
+    if (e.matches("button, input, textarea, a, summary") && !e.disabled) {
       e.focus({ focusVisible: true });
       const f = getComputedStyle(e);
       if (f.outlineStyle !== "solid" || f.outlineWidth !== "2px") out.push("no outline " + (e.id || e.className));
@@ -209,7 +210,7 @@ try {
     await b.until("pass", () => b.run(`return document.querySelector("section") !== null`));
     return `${empty}; ${await both("popup", "popup", "section button")}`;
   });
-  await check("settings: readable in both, with disabled controls, switches and open forms", async () => {
+  await check("settings: readable in both, with disabled controls, switches, open forms and the import help", async () => {
     await b.use(settings);
     await b.go(PAGES.settings);
     for (const book of ["kjv", "aurelius", "epictetus", "analects"]) {
@@ -218,6 +219,9 @@ try {
       await b.until(`${book} off`, () => b.run(`return !document.querySelector("#book-" + arguments[0]).checked`, book));
     }
     await b.until("disabled", () => b.run(`return document.querySelector("#book-imitation").disabled && document.querySelector("#remove-imitation").disabled`));
+    writeFileSync(`${WORK}/bad.json`, "[1,");
+    await b.type("#file", `${WORK}/bad.json`);
+    await b.until("import error", () => b.run(`return document.querySelector("#report .error") !== null && document.querySelector("#import-help").open`));
     await b.click("#add-quote");
     await b.click("#add-site");
     return both("settings", "settings", "#book-kjv");

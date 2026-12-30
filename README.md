@@ -55,9 +55,26 @@ again. Removing the add-on in `about:addons` or `about:debugging` clears it, so 
 
 ### Import format
 
+Only JSON files can be imported. Settings explains the format under “What should the file look like?” and has this
+example as a file to download and edit:
+
 ```json
-[{ "text": "The quote", "source": "Where it is from", "tags": ["optional"] }]
+[
+  {
+    "text": "Write your first quote here.",
+    "source": "Who said it, or where it is from",
+    "tags": ["time", "focus"]
+  },
+  {
+    "text": "Write your second quote here. Only the text is required."
+  }
+]
 ```
+
+Only `text` is required: at least one word, up to 2,000 characters. `source` can have up to 300 characters; `tags` up to
+20 tags of up to 40 characters each. A file can have up to 5 million characters, and you can have up to 5,000 quotes.
+Importing adds to your quotes and replaces nothing; quotes you already have are skipped, and entries that cannot be
+read are listed. If the whole file cannot be read, Settings says why, with the line if Firefox gives one, and opens the help.
 
 An exported file has the same list inside `{ "format": "wisdom-gate-quotes", "version": 1, "quotes": [...] }`.
 
