@@ -112,6 +112,18 @@ export async function startBrowser({ geckodriver = "geckodriver", binary, port =
   return browser;
 }
 
+/** The toolbar button as Firefox draws it: icon file and badge. */
+export const toolbar = (b) =>
+  b.chrome(`
+    const node = document.querySelector("#wisdom-gate_wisdom-gate_local-BAP");
+    const badge = node.querySelector(".toolbarbutton-badge");
+    return {
+      icon: node.getAttribute("style").match(/icons\\/[\\w.-]+/)?.[0],
+      text: node.getAttribute("badge") ?? "",
+      background: badge && getComputedStyle(badge).backgroundColor,
+    };`);
+export const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+
 /** Collects results and prints them as they come. */
 export function checklist() {
   const failures = [];

@@ -1,7 +1,9 @@
-// The light and dark theme on every page, with Firefox set to the opposite one. About 30 seconds.
+// Light and dark in every color, on every page, with Firefox set to the opposite theme. About a minute.
 // With --screenshots it also writes pictures to look at into e2e-tmp/.
 import { writeFileSync } from "node:fs";
-import { assert, checklist, freshWorkDir, KEYS, ROOT, startBrowser, WORK } from "./driver.mjs";
+import { assert, checklist, freshWorkDir, KEYS, rgb, ROOT, startBrowser, toolbar, WORK } from "./driver.mjs";
+import { COLORS } from "../../extension/lib/colors.js";
+import { PALETTES } from "../palettes.js";
 
 const ID = "wisdom-gate@wisdom-gate.local";
 const shots = process.argv.includes("--screenshots");
@@ -9,8 +11,10 @@ const { check, finish } = checklist();
 freshWorkDir();
 const b = await startBrowser({});
 
-const BG = { light: "rgb(238, 242, 238)", dark: "rgb(18, 26, 23)" };
-const SURFACE = { light: "rgb(251, 252, 250)", dark: "rgb(27, 37, 33)" };
+const NAMES = Object.keys(COLORS);
+const shade = (key, color) => ({ light: rgb(PALETTES[color][key][0]), dark: rgb(PALETTES[color][key][1]) });
+const BG = shade("bg", "forest");
+const SURFACE = shade("surface", "forest");
 const other = { light: "dark", dark: "light" };
 const system = (theme) => b.chrome(`Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", arguments[0])`, theme === "dark" ? 0 : 1);
 const look = () => b.run(`
@@ -26,17 +30,18 @@ const look = () => b.run(`
     hidden: document.documentElement.style.opacity,
   };`);
 /** The current page shows the chosen theme, while Firefox itself is set to the opposite. */
-const shows = (theme, page) =>
-  b.until(`${page} in ${theme}`, async () => {
+const shows = (theme, page, color = "forest") =>
+  b.until(`${page} in ${theme} ${color}`, async () => {
     const l = await look();
-    const ok = l.background === (page === "popup" ? SURFACE : BG)[theme] && l.schemes === theme && l.system === other[theme] &&
+    const ok = l.background === shade(page === "popup" ? "surface" : "bg", color)[theme] && l.schemes === theme && l.system === other[theme] &&
       (l.native === "rgb(255, 255, 255)") === (theme === "light") && l.hidden === "";
     if (!ok) throw new Error(JSON.stringify(l));
     return true;
   }, 5000);
 const chosen = () => b.run(`return [document.querySelector("#themes :checked")?.value, document.querySelector("#theme-note").checkVisibility()].join()`);
+const chosenColor = () => b.run(`return document.querySelector("#colors :checked")?.value`);
 const pick = (theme) => b.click(`#themes [value="${theme}"]`);
-/** Contrast as drawn: every visible text, field edge and switch, and the focus outline of every control. */
+/** Contrast as drawn: every visible text, edge, switch and swatch, and the focus outline of every control. */
 const faint = () => b.run(`
   const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
   const clear = (c) => rgb(c)[3] === 0;
@@ -52,7 +57,8 @@ const faint = () => b.run(`
     if (s.opacity !== "1") out.push("see-through " + e.id);
     if ([...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.matches("textarea")) need("text", e, s.color, behind(e), 4.5);
     if (e.matches("textarea, input[type=text], input[type=number]")) need("edge", e, s.borderTopColor, behind(e.parentElement), 3);
-    if (e.matches(".leave, #swap, #continue")) need("button edge", e, s.borderTopColor, behind(e.parentElement), 3);
+    if (e.matches("button:not(.quiet, :disabled), .choices label, #presets label, .custom")) need("edge", e, s.borderTopColor, behind(e.parentElement), 3);
+    if (e.matches(".swatch")) need("swatch", e, s.backgroundColor, behind(e.parentElement), 3);
     if (e.placeholder) {
       const p = getComputedStyle(e, "::placeholder");
       if (p.opacity !== "1") out.push("see-through placeholder");
@@ -72,24 +78,29 @@ const faint = () => b.run(`
   document.activeElement.blur();
   return { out, count };`);
 const setTheme = (theme) => b.runAsync(`await browser.storage.local.set({ theme: arguments_[0] })`, theme);
-/** Goes over the current page in both themes, Firefox set to the opposite each time. */
+const setColor = (color) => b.runAsync(`await browser.storage.local.set({ color: arguments_[0] })`, color);
+/** Goes over the current page in both themes and all colors, Firefox set to the opposite theme each time. */
 const both = async (page, name, focus) => {
-  const counts = [];
-  for (const theme of ["light", "dark"]) {
-    await system(other[theme]);
-    await setTheme(theme);
-    await shows(theme, page);
-    const { out, count } = await faint();
-    assert(!out.length, `${theme}: ${out.join("; ")}`);
-    counts.push(count);
-    if (shots) {
-      await b.run(`document.querySelector(arguments[0]).focus({ focusVisible: true })`, focus);
-      const file = `${WORK}/${name}-${theme}.png`;
-      if (page === "popup") await b.shootElement("body", file);
-      else await b.screenshot(file, page === "settings");
+  let least = Infinity;
+  for (const color of NAMES) {
+    await setColor(color);
+    for (const theme of ["light", "dark"]) {
+      await system(other[theme]);
+      await setTheme(theme);
+      await shows(theme, page, color);
+      const { out, count } = await faint();
+      assert(!out.length, `${theme} ${color}: ${out.join("; ")}`);
+      least = Math.min(least, count);
+      if (shots) {
+        await b.run(`document.querySelector(arguments[0]).focus({ focusVisible: true })`, focus);
+        const file = `${WORK}/${name}-${color}-${theme}.png`;
+        if (page === "popup") await b.shootElement("body", file);
+        else await b.screenshot(file, page === "settings");
+      }
     }
   }
-  return `${counts[0]} colour pairs in each theme`;
+  await setColor("forest");
+  return `${least} colour pairs in each of 8 palettes`;
 };
 
 try {
@@ -121,6 +132,7 @@ try {
   });
 
   const tabs = { settings };
+  let settingsAfter;
   for (const page of ["gate", "popup"]) {
     tabs[page] = await b.newTab();
     await b.use(tabs[page]);
@@ -138,7 +150,49 @@ try {
     }
   });
 
-  await check("the opened toolbar popup has the chosen theme", async () => {
+  await check("without a choice the color is forest green, and so is an unknown one", async () => {
+    await b.use(settings);
+    assert(!(await b.runAsync(`return "color" in (await browser.storage.local.get(null))`)), "a color was stored without a choice");
+    assert((await chosenColor()) === "forest" && (await toolbar(b)).icon === COLORS.forest.icon, JSON.stringify(await toolbar(b)));
+    await setColor("blue");
+    await shows("dark", "settings", "blue");
+    await setColor("purple");
+    await shows("dark", "settings");
+    await b.until("forest", async () => (await chosenColor()) === "forest" && (await toolbar(b)).icon === COLORS.forest.icon);
+  });
+
+  await check("a color changes every open page and the toolbar icon at once, by mouse and by keyboard", async () => {
+    await b.use(settings);
+    await b.click(`#colors [value="green"]`);
+    for (const color of ["green", "bronze", "blue"]) {
+      await b.use(settings);
+      if (color !== "green") await b.type("#colors :checked", "\uE012"); // arrow left
+      await b.until(color, async () => (await chosenColor()) === color);
+      for (const page of ["gate", "popup", "settings"]) {
+        await b.use(tabs[page]);
+        await shows("dark", page, color);
+      }
+      await b.until("icon", async () => (await toolbar(b)).icon === COLORS[color].icon);
+    }
+    assert((await chosen()) === "dark,false", "the theme changed too");
+    const names = await b.run(`return [...document.querySelectorAll("#colors label")].map((l) => l.innerText.trim() + (l.querySelector(".swatch").checkVisibility() && l.querySelector("input").checkVisibility() ? "" : "?")).join()`);
+    assert(names === "Forest green,Moonlit blue,Parchment and bronze,Fresh green", names);
+  });
+
+  await check("the settings fit a narrow window", async () => {
+    for (const width of [450, 320]) {
+      await b.size(width, 800);
+      const [scroll, client] = await b.run("return [document.documentElement.scrollWidth, document.documentElement.clientWidth]");
+      assert(scroll <= client, `${width}: ${scroll} > ${client}`);
+      if (shots) {
+        await b.run(`document.querySelector("#colors").scrollIntoView({ block: "center" })`);
+        await b.screenshot(`${WORK}/colors-${width}.png`);
+      }
+    }
+    await b.size(1000, 800);
+  });
+
+  await check("the opened toolbar popup has the chosen theme and color", async () => {
     await b.chrome(`document.querySelector("#wisdom-gate_wisdom-gate_local-BAP").click()`);
     const colour = await b.until("popup", () => b.chrome(`
       const frame = document.querySelector("#customizationui-widget-panel browser");
@@ -149,7 +203,7 @@ try {
         mm.loadFrameScript("data:,sendAsyncMessage('wg', " + encodeURIComponent("content.document.querySelector('footer') && content.getComputedStyle(content.document.body).backgroundColor") + ")", false);
       });`));
     await b.chrome(`document.querySelector("#customizationui-widget-panel").hidePopup()`);
-    assert(colour === SURFACE.dark, colour);
+    assert(colour === shade("surface", "blue").dark, colour);
   });
 
   // Notes the page's colours at each paint while it loads.
@@ -170,44 +224,48 @@ try {
     await b.until("paints", () => b.chrome(`return window.wgPaints.some((p) => !p.startsWith("held"))`));
     return b.chrome(`return window.wgPaints`);
   };
-  await check("no paint of a loading page has the wrong theme", async () => {
+  await check("no paint of a loading page has the wrong theme or color", async () => {
     await b.use(settings);
     await system("light");
     await setTheme("dark");
-    await shows("dark", "settings");
+    await shows("dark", "settings", "blue");
+    const right = { bg: shade("bg", "blue").dark, surface: shade("surface", "blue").dark };
     const seen = [];
     for (const [page, url] of Object.entries(PAGES)) {
       const list = await paints(url);
-      const wrong = list.filter((p) => !p.startsWith("held") && p !== (page === "popup" ? SURFACE : BG).dark);
+      const wrong = list.filter((p) => !p.startsWith("held") && p !== (page === "popup" ? right.surface : right.bg));
       assert(!wrong.length, `${page}: ${list.join(" | ")}`);
       seen.push(`${page} ${list.length}`);
     }
-    await b.run(`localStorage.removeItem("theme")`);
-    const list = await paints(PAGES.settings);
-    assert(!list.some((p) => !p.startsWith("held") && p !== BG.dark), `without the copy: ${list.join(" | ")}`);
-    return `paints: ${seen.join(", ")}, without the copy ${list.length}`;
+    for (const copy of ["theme", "color"]) { // only "color" is missing in the first page after the update that brought colors
+      await b.run(`localStorage.removeItem(arguments[0])`, copy);
+      const list = await paints(PAGES.settings);
+      assert(!list.some((p) => !p.startsWith("held") && p !== right.bg), `without the copy of ${copy}: ${list.join(" | ")}`);
+      seen.push(`without the copy of ${copy} ${list.length}`);
+    }
+    return `paints: ${seen.join(", ")}`;
   });
 
-  await check("gate with a mistake: readable in both", async () => {
+  await check("gate with a mistake: readable in all palettes", async () => {
     await b.use(tabs.gate);
     await b.until("quote", () => b.run(`return document.querySelector("#typing").checkVisibility()`));
     await b.type("#typed", "wrongword");
     await b.until("mistake", () => b.run(`return document.querySelector(".wrong") !== null`));
     return both("gate", "gate-mistake", "#typed");
   });
-  await check("gate with every word typed: readable in both", async () => {
+  await check("gate with every word typed: readable in all palettes", async () => {
     await b.clear("#typed");
     await b.type("#typed", await b.run(`return [...document.querySelectorAll("blockquote")].map((q) => q.textContent).join(" ")`));
     await b.until("ready", () => b.run(`return document.querySelector("#continue.ready") !== null`));
     return both("gate", "gate-ready", "#continue");
   });
-  await check("time picker: readable in both", async () => {
+  await check("time picker: readable in all palettes", async () => {
     await b.clear("#typed");
     await b.type("#typed", (await b.run(`return [...document.querySelectorAll("blockquote")].map((q) => q.textContent).join(" ")`)) + KEYS.enter);
     await b.until("picker", () => b.run(`return document.querySelector("#picker").checkVisibility()`));
     return both("gate", "time-picker", "#custom");
   });
-  await check("popup: readable in both, with a pass and without", async () => {
+  await check("popup: readable in all palettes, with a pass and without", async () => {
     await b.use(tabs.popup);
     const empty = await both("popup", "popup-empty", "#settings");
     const url = "https://www.instagram.com/";
@@ -217,7 +275,7 @@ try {
     await b.until("pass", () => b.run(`return document.querySelector("section") !== null`));
     return `${empty}; ${await both("popup", "popup", "section button")}`;
   });
-  await check("settings: readable in both, with disabled controls, switches, open forms and the import help", async () => {
+  await check("settings: readable in all palettes, with disabled controls, switches, open forms and the import help", async () => {
     await b.use(settings);
     await b.go(PAGES.settings);
     for (const book of ["kjv", "aurelius", "imitation", "bennett", "walden"]) {
@@ -234,16 +292,61 @@ try {
     return both("settings", "settings", "#book-kjv");
   });
 
+  await check("the time badge has the chosen color, and turns red for the last minute", async () => {
+    // Gives the running pass of ten minutes a new end by loading the add-on again with changed data.
+    const seen = [];
+    const reload = async () => {
+      await b.use(await b.newTab());
+      await b.go("about:blank");
+      await b.install(`${ROOT}extension`);
+      await b.until("loaded", () => b.chrome(`return WebExtensionPolicy.getByID("${ID}")?.active`));
+    };
+    await b.use(settings);
+    await b.use(await b.newTab());
+    await b.go("https://www.instagram.com/");
+    const site = await b.tab();
+    await b.until("Instagram", async () => (await b.url()).startsWith("https://www.instagram.com/"), 20000);
+    const badge = (color, key) => b.until(`${key} of ${color}`, async () => {
+      const t = await toolbar(b);
+      if (!t.text || t.background !== rgb(COLORS[color][key])) throw new Error(JSON.stringify(t));
+      return true;
+    });
+    const inSettings = async (work) => { await b.use(settings); await work(); await b.use(site); };
+    for (const color of NAMES) {
+      await inSettings(() => setColor(color));
+      await badge(color, "badge");
+      seen.push(color);
+    }
+    await inSettings(async () => {
+      await b.runAsync(`const { state } = await browser.storage.local.get("state");
+        state.passes.instagram.endsAt = Date.now() + 50000;
+        await browser.storage.local.set({ state, color: "bronze" });`);
+    });
+    await reload();
+    settingsAfter = await b.tab();
+    await b.use(site);
+    await badge("bronze", "ending");
+    assert((await toolbar(b)).icon === COLORS.bronze.icon, "icon after loading again");
+    await b.use(settingsAfter);
+    await b.go(PAGES.settings);
+    await b.until("settings", () => b.run(`return document.querySelector("#colors :checked") !== null`));
+    await setColor("blue");
+    await b.use(site);
+    await badge("blue", "ending");
+    await b.use(settingsAfter);
+    return `${seen.join(", ")}, then red`;
+  });
+
   await check("the choice and the other data survive loading the add-on again", async () => {
     const all = JSON.parse(await b.runAsync(`return JSON.stringify(await browser.storage.local.get(null))`));
-    assert(all.theme === "dark" && Object.keys(all).sort().join() === "state,theme", Object.keys(all).join());
+    assert(all.theme === "dark" && all.color === "blue" && Object.keys(all).sort().join() === "color,state,theme", Object.keys(all).join());
     await b.use(await b.newTab());
     await b.go("about:blank");
     await b.install(`${ROOT}extension`);
     await b.until("loaded", () => b.chrome(`return WebExtensionPolicy.getByID("${ID}")?.active`));
     await b.go(PAGES.settings);
-    await shows("dark", "settings");
-    await b.until("choice", async () => (await chosen()) === "dark,false");
+    await shows("dark", "settings", "blue");
+    await b.until("choice", async () => (await chosen()) === "dark,false" && (await chosenColor()) === "blue" && (await toolbar(b)).icon === COLORS.blue.icon);
     const again = JSON.parse(await b.runAsync(`return JSON.stringify(await browser.storage.local.get(null))`));
     assert(JSON.stringify(again.state.sites) === JSON.stringify(all.state.sites), "sites changed");
     assert((await b.run(`return document.querySelector("#book-kjv").checked`)) === false, "book setting lost");

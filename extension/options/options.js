@@ -1,3 +1,4 @@
+import { knownColor } from "../lib/colors.js";
 import { EXAMPLE } from "../lib/library.js";
 import { parseDomain, patternsFor } from "../lib/urls.js";
 import { $, ask, el, onChanged } from "../shared/ui.js";
@@ -186,18 +187,19 @@ function renderBooks() {
 
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-async function renderTheme() {
-  const { theme } = await browser.storage.local.get("theme");
+async function renderAppearance() {
+  const { theme, color } = await browser.storage.local.get(["theme", "color"]);
   $("#theme-note").hidden = Boolean(theme);
   $(`#themes [value="${theme ?? (systemDark.matches ? "dark" : "light")}"]`).checked = true;
+  $(`#colors [value="${knownColor(color)}"]`).checked = true;
 }
 // "click" and not "change": choosing the option that already matches Firefox must count too.
-for (const input of document.querySelectorAll("#themes input")) {
-  input.addEventListener("click", () => browser.storage.local.set({ theme: input.value }));
+for (const input of document.querySelectorAll("#themes input, #colors input")) {
+  input.addEventListener("click", () => browser.storage.local.set({ [input.name]: input.value }));
 }
-systemDark.addEventListener("change", renderTheme);
-browser.storage.onChanged.addListener((changes) => changes.theme && renderTheme());
-renderTheme();
+systemDark.addEventListener("change", renderAppearance);
+browser.storage.onChanged.addListener((changes) => (changes.theme || changes.color) && renderAppearance());
+renderAppearance();
 
 // ---- quotes
 

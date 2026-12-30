@@ -1,6 +1,12 @@
 :root {
   /* Follows Firefox until a theme is chosen in settings; theme.js sets data-theme. */
   color-scheme: light dark;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "P052", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+}
+/* The colors, each for light and dark. theme.js sets data-color; without it, or with an unknown name, it is forest green.
+   A color swatch has its own data-color. The names are also in theme.js and lib/colors.js. */
+:root, [data-color="forest"] {
   --bg: light-dark(#eef2ee, #121a17);
   --surface: light-dark(#fbfcfa, #1b2521);
   --ink: light-dark(#18241f, #ecf1ed);
@@ -11,8 +17,39 @@
   --on-accent: light-dark(#ffffff, #10201a);
   --error: light-dark(#a3372a, #f0a294);
   --error-bg: light-dark(#f6ddd8, #4a2620);
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "P052", Georgia, serif;
-  --sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+}
+[data-color="blue"] {
+  --bg: light-dark(#eef1f6, #11161f);
+  --surface: light-dark(#fbfcfe, #1a2230);
+  --ink: light-dark(#18202e, #eaeef6);
+  --soft: light-dark(#545f73, #9aa6ba);
+  --line: light-dark(#c6cbd4, #3e4551);
+  --field-line: light-dark(#7d8696, #737d8e);
+  --accent: light-dark(#2f4a7a, #a3bfee);
+  --on-accent: light-dark(#ffffff, #101a2b);
+}
+[data-color="bronze"] {
+  --bg: light-dark(#f5f0e6, #1a1612);
+  --surface: light-dark(#fdfaf4, #26201a);
+  --ink: light-dark(#2a2118, #f2ebe0);
+  --soft: light-dark(#6b5d4d, #b0a292);
+  --line: light-dark(#d0c9bd, #4b443c);
+  --field-line: light-dark(#8f8375, #867b6e);
+  --accent: light-dark(#7a4f1d, #dcb27a);
+  --on-accent: light-dark(#ffffff, #24190c);
+  /* A cooler red, to stand apart from bronze. */
+  --error: light-dark(#b01c2e, #ff8a95);
+  --error-bg: light-dark(#f9dadd, #521f27);
+}
+[data-color="green"] {
+  --bg: light-dark(#f0f5ee, #111a14);
+  --surface: light-dark(#fcfdfb, #1a261e);
+  --ink: light-dark(#17251b, #ebf3ed);
+  --soft: light-dark(#53645a, #9bada1);
+  --line: light-dark(#c6cfc7, #3c4840);
+  --field-line: light-dark(#7d8a81, #728177);
+  --accent: light-dark(#27703f, #86d19c);
+  --on-accent: light-dark(#ffffff, #0e2115);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -24,7 +61,7 @@ a { color: var(--accent); }
 button, input, textarea { font: inherit; color: inherit; }
 button {
   padding: 0.55rem 1.1rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 6px;
   background: transparent;
   cursor: pointer;

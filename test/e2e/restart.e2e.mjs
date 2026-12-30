@@ -3,7 +3,8 @@
 //   GATE_FIREFOX=/path/to/firefox node test/e2e/restart.e2e.mjs
 // Takes about a minute.
 import { spawnSync } from "node:child_process";
-import { assert, checklist, freshWorkDir, KEYS, ROOT, sleep, startBrowser, WORK } from "./driver.mjs";
+import { assert, checklist, freshWorkDir, KEYS, rgb, ROOT, sleep, startBrowser, toolbar, WORK } from "./driver.mjs";
+import { COLORS } from "../../extension/lib/colors.js";
 
 const binary = process.env.GATE_FIREFOX;
 const geckodriver = process.env.GATE_GECKODRIVER ?? "geckodriver";
@@ -61,7 +62,7 @@ try {
     const now = Date.now();
     state.passes.instagram.endsAt = now + 4000;
     state.passes.youtube.endsAt = now + 85000;
-    await browser.storage.local.set({ state });
+    await browser.storage.local.set({ state, color: "bronze" });
     return state;`);
   await b.closeTab();
   await b.use(instagramTab);
@@ -77,6 +78,21 @@ try {
       now = await uris(b);
       return !now.some((u) => u.startsWith(IG)) && now.filter((u) => isGate(u) && u.includes("instagram")).length === 2;
     }).catch(() => assert(false, now.join("\n")));
+  });
+  await check("the toolbar icon and the badge have the chosen color from the start", async () => {
+    const youtube = await b.until("YouTube tab", async () => {
+      for (const tab of await b.tabs()) {
+        await b.use(tab);
+        if ((await b.url()).startsWith(YT)) return tab;
+      }
+      return null;
+    });
+    await b.use(youtube);
+    let now;
+    await b.until("bronze", async () => {
+      now = await toolbar(b);
+      return now.icon === COLORS.bronze.icon && now.text && now.background === rgb(COLORS.bronze.badge);
+    }).catch(() => assert(false, JSON.stringify(now)));
   });
   await check("a pass that is still running goes on, with the same end time", async () => {
     const now = await uris(b);

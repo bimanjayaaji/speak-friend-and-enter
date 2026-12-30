@@ -1,7 +1,9 @@
 // Private windows, with "Run in Private Windows" allowed. About 90 seconds:
 // it waits for a real one-minute pass, then restarts Firefox.
 import { spawnSync } from "node:child_process";
-import { assert, checklist, freshWorkDir, KEYS, ROOT, sleep, startBrowser, WORK } from "./driver.mjs";
+import { assert, checklist, freshWorkDir, KEYS, rgb, ROOT, sleep, startBrowser, toolbar, WORK } from "./driver.mjs";
+import { COLORS } from "../../extension/lib/colors.js";
+import { PALETTES } from "../palettes.js";
 
 const ID = "wisdom-gate@wisdom-gate.local";
 const YT = "https://www.youtube.com/";
@@ -85,16 +87,18 @@ try {
     }
   });
 
-  await check("the theme chosen in a normal window applies to private pages, open or opened later", async () => {
-    const theme = () => b.run(`return [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.documentElement.style.opacity].join("|")`);
-    const expected = { dark: "dark|rgb(18, 26, 23)|", light: "light|rgb(238, 242, 238)|" };
-    for (const [name, system] of [["light", 0], ["dark", 1]]) {
+  await check("the theme and color chosen in a normal window apply to private pages, open or opened later", async () => {
+    const theme = () => b.run(`return [document.documentElement.dataset.theme, document.documentElement.dataset.color, getComputedStyle(document.body).backgroundColor, document.documentElement.style.opacity].join("|")`);
+    const expected = { dark: `dark|bronze|${rgb(PALETTES.bronze.bg[1])}|`, light: `light|blue|${rgb(PALETTES.blue.bg[0])}|` };
+    for (const [name, system, color] of [["light", 0, "blue"], ["dark", 1, "bronze"]]) {
       await b.chrome(`Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", arguments[0])`, system);
       await b.use(normal);
       await b.go(`${base}options/options.html`);
       await b.until("settings", () => b.run(`return document.querySelector("#themes :checked") !== null`));
       await b.click(`#themes [value="${name}"]`);
+      await b.click(`#colors [value="${color}"]`);
       await b.use(first);
+      await b.until("toolbar icon", async () => (await toolbar(b)).icon === COLORS[color].icon);
       await b.until(`open page in ${name}`, async () => (await theme()) === expected[name]);
       const gate = await b.url();
       await b.go("about:blank");

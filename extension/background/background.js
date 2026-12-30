@@ -1,4 +1,5 @@
 // Connects the rules in lib/engine.js to Firefox.
+import { COLORS, knownColor } from "../lib/colors.js";
 import { Engine, UserError } from "../lib/engine.js";
 import { badgeText, WARNING } from "../lib/time.js";
 import { patternsFor } from "../lib/urls.js";
@@ -9,6 +10,7 @@ const SWEEP_EVERY = 15; // seconds
 
 let engine;
 let missingAccess = false;
+let color; // name of the color chosen in settings
 
 // The listener is registered while the script loads, so Firefox holds back
 // even the tabs it restores at startup until this script can answer. Only
@@ -24,10 +26,11 @@ browser.webRequest.onBeforeRequest.addListener(
 
 const ready = (async () => {
   const [stored, starter] = await Promise.all([
-    browser.storage.local.get("state"),
+    browser.storage.local.get(["state", "color"]),
     fetch(browser.runtime.getURL("data/starter.json")).then((r) => r.json()),
   ]);
   engine = new Engine({ state: stored.state, starter });
+  setColor(stored.color);
 })();
 
 const gateFor = (url) => `${GATE}?url=${encodeURIComponent(url)}`;
@@ -59,7 +62,18 @@ browser.tabs.onUpdated.addListener(
   { properties: ["url"] },
 );
 
-// ---- badge
+// ---- toolbar icon and badge
+
+function setColor(name) {
+  color = knownColor(name);
+  browser.browserAction.setIcon({ path: browser.runtime.getURL(COLORS[color].icon) }).catch(() => {});
+}
+browser.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== "local" || !changes.color) return;
+  await ready;
+  setColor(changes.color.newValue);
+  await updateBadges();
+});
 
 const shownBadges = new Map(); // windowId -> text
 
@@ -68,11 +82,11 @@ async function updateBadges() {
     const pass = tab.url ? engine.passFor(engine.siteFor(tab.url)?.id) : null;
     const text = pass ? badgeText(pass, Date.now()) : missingAccess ? "!" : "";
     const ending = !pass || pass.endsAt - Date.now() <= WARNING;
-    const key = `${text}|${ending}`;
+    const key = `${text}|${ending}|${color}`;
     if (shownBadges.get(tab.windowId) === key) continue;
     shownBadges.set(tab.windowId, key);
     const { windowId } = tab;
-    browser.browserAction.setBadgeBackgroundColor({ color: ending ? "#a3372a" : "#2f5d50", windowId }).catch(() => {});
+    browser.browserAction.setBadgeBackgroundColor({ color: COLORS[color][ending ? "ending" : "badge"], windowId }).catch(() => {});
     browser.browserAction.setBadgeTextColor({ color: "#ffffff", windowId }).catch(() => {});
     browser.browserAction.setBadgeText({ text, windowId }).catch(() => {});
   }

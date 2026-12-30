@@ -97,9 +97,16 @@
       <section aria-labelledby="appearance-title">
         <h2 id="appearance-title">Appearance</h2>
         <p id="theme-note" class="soft">Follows Firefox until you choose.</p>
-        <div id="themes" role="radiogroup" aria-labelledby="appearance-title" aria-describedby="theme-note">
+        <div id="themes" class="choices" role="radiogroup" aria-labelledby="appearance-title" aria-describedby="theme-note">
           <label><input type="radio" name="theme" value="light"> Light</label>
           <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </div>
+        <h3 id="color-title">Color</h3>
+        <div id="colors" class="choices" role="radiogroup" aria-labelledby="color-title">
+          <label><input type="radio" name="color" value="forest"> <span class="swatch" data-color="forest"></span> Forest green</label>
+          <label><input type="radio" name="color" value="blue"> <span class="swatch" data-color="blue"></span> Moonlit blue</label>
+          <label><input type="radio" name="color" value="bronze"> <span class="swatch" data-color="bronze"></span> Parchment and bronze</label>
+          <label><input type="radio" name="color" value="green"> <span class="swatch" data-color="green"></span> Fresh green</label>
         </div>
       </section>
 
