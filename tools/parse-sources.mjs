@@ -12,7 +12,7 @@ export function body(raw) {
 export function clean(s) {
   return s
     .replace(/\(\d+\)/g, "") // Imitation footnote markers: (1)
-    .replace(/\[[A-Z0-9]+\]/g, "") // Aurelius and Epictetus footnote markers: [A], [1]
+    .replace(/\[[A-Z0-9]+\]/g, "") // Aurelius and Pascal footnote markers: [A], [1]
     .replace(/_/g, "") // Gutenberg italics
     .replace(/\s*--+\s*/g, "—")
     .replace(/\s+/g, " ")
@@ -114,30 +114,44 @@ export function parseAurelius(text) {
   return units;
 }
 
-export function parseEpictetus(text) {
+/** Chapters of running prose: "3.2" is the second paragraph of chapter 3. Indented verse is left out. */
+function numberParagraphs(chapters) {
   const units = {};
-  let chapter = null;
-  for (const p of paragraphs(text)) {
-    const heading = p.trim().match(/^([IVXL]+)$/);
-    if (heading) {
-      chapter = roman(heading[1]);
-      continue;
-    }
-    if (/^\s*(FOOTNOTES|Footnotes|Transcriber)/.test(p)) break;
-    if (!chapter || /^\s*\[\d+\]/.test(p)) continue;
-    units[chapter] = clean(`${units[chapter] ?? ""} ${p}`);
-  }
+  chapters.forEach((chapter, c) => {
+    paragraphs(chapter)
+      .filter((p) => !/^\s/.test(p))
+      .forEach((p, i) => (units[`${c + 1}.${i + 1}`] = clean(p)));
+  });
   return units;
 }
 
-export function parseAnalects(text) {
+export function parseBennett(text) {
+  // Every chapter opens with its number and its title in capitals; the contents list and the preface come before.
+  return numberParagraphs(text.split(/\n[IVX]+\n\n[A-Z' ]+\n/).slice(1));
+}
+
+export const WALDEN = [
+  "Economy", "Where I Lived, and What I Lived For", "Reading", "Sounds", "Solitude", "Visitors", "The Bean-Field", "The Village", "The Ponds",
+  "Baker Farm", "Higher Laws", "Brute Neighbors", "House-Warming", "Former Inhabitants and Winter Visitors", "Winter Animals", "The Pond in Winter",
+  "Spring", "Conclusion",
+];
+
+export function parseWalden(text) {
+  // Only Walden: the file goes on with "On the Duty of Civil Disobedience".
+  const end = text.lastIndexOf("\nON THE DUTY OF CIVIL DISOBEDIENCE");
+  const starts = WALDEN.map((title) => text.lastIndexOf(`\n${title}\n`, end));
+  if (starts.some((at, i) => at < 0 || at <= (starts[i - 1] ?? 0))) throw new Error("Walden: a chapter was not found");
+  return numberParagraphs(starts.map((at, i) => text.slice(at + WALDEN[i].length + 2, starts[i + 1] ?? end)));
+}
+
+export function parsePascal(text) {
+  // Fragments are numbered in the text. T. S. Eliot's introduction comes before, the editor's notes after.
   const units = {};
-  for (const part of text.split(/\nBOOK (?=[IVX]+\.)/).slice(1)) {
-    const book = roman(part.match(/^[IVX]+/)[0]);
-    for (const chunk of part.split(/(?:CHAP\.|CHAPTER) (?=[IVXL]+\.)/).slice(1)) {
-      const number = roman(chunk.match(/^[IVXL]+/)[0]);
-      units[`${book}.${number}`] = clean(chunk.replace(/^[IVXL]+\./, "").replace(/(^|\s)\d+\. /g, " "));
-    }
+  let fragment = 0;
+  for (const p of paragraphs(text.slice(text.indexOf("\nSECTION I\n"), text.lastIndexOf("\nNOTES\n")))) {
+    const m = p.match(/^\s*(\d+)\s*$/);
+    if (m) fragment = Number(m[1]);
+    else if (fragment && !/^\s*(SECTION|\[\d+\])/.test(p)) units[fragment] = clean(`${units[fragment] ?? ""} ${p.replace(/^_[^_]+_(\[\d+\])?--/, "")}`); // without a run-in title: _Diversion._--
   }
   return units;
 }
@@ -167,7 +181,8 @@ export function parseImitation(text) {
 export const PARSERS = {
   kjv: parseBible,
   aurelius: parseAurelius,
-  epictetus: parseEpictetus,
-  analects: parseAnalects,
   imitation: parseImitation,
+  bennett: parseBennett,
+  walden: parseWalden,
+  pascal: parsePascal,
 };

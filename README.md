@@ -46,6 +46,7 @@ again. Removing the add-on in `about:addons` or `about:debugging` clears it, so 
   The gate never picks from a book that is off or removed. A gate already open keeps its quote; the next one follows
   the change. The passages stay inside the extension, so “Restore default books” brings removed books back, switched
   on. Without a quote of your own, the last book that is on can be neither switched off nor removed.
+  Books added by an update start switched on, or switched off if you had every book off or removed.
 - **Only your own quotes:** with all books off or removed, several are joined to reach the length needed. If all of them
   together are too short, the gate asks for what there is. If you delete your last quote then, the gate
   uses the whole starter pack until you add a quote, turn a book on or restore the books. Removed books stay off the list.
@@ -103,16 +104,20 @@ the history cache. If access to a site is missing, Settings, the popup and a red
 
 ## Quotes in the starter pack
 
-440 passages, extracted by `tools/build-quotes.mjs` from Project Gutenberg texts; none are typed from memory.
+442 passages, extracted by `tools/build-quotes.mjs` from Project Gutenberg texts; none are typed from memory.
 Each has a precise reference. `extension/data/starter.json` records edition, address and SHA-256 of each source.
 
 | Work | Translation | Source |
 | --- | --- | --- |
 | The Bible | King James Version | [#10](https://www.gutenberg.org/ebooks/10) |
 | Marcus Aurelius, Thoughts | George Long | [#15877](https://www.gutenberg.org/ebooks/15877) |
-| Epictetus, The Enchiridion | Thomas W. Higginson | [#45109](https://www.gutenberg.org/ebooks/45109) |
-| Confucius, The Analects | James Legge | [#3330](https://www.gutenberg.org/ebooks/3330) |
 | Thomas à Kempis, The Imitation of Christ | William Benham | [#1653](https://www.gutenberg.org/ebooks/1653) |
+| Arnold Bennett, How to Live on 24 Hours a Day | written in English | [#2274](https://www.gutenberg.org/ebooks/2274) |
+| Henry David Thoreau, Walden | written in English | [#205](https://www.gutenberg.org/ebooks/205) |
+| Blaise Pascal, Pensées | W. F. Trotter | [#18269](https://www.gutenberg.org/ebooks/18269) |
+
+All are in the public domain in the USA. The Gutenberg file of the Pensées does not name its translator; comparing passages with
+scans of the 1910 Harvard Classics showed it is Trotter's. Introductions and notes by modern editors are left out.
 
 To change the selection, edit `tools/selections.json` and run `npm run quotes`.
 

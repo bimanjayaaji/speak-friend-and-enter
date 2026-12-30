@@ -163,11 +163,11 @@ test("existing data without a book choice starts with all books on", () => {
 
 test("passages come only from books that are on, also after a restart and at every length", () => {
   const { engine, make } = setup();
-  for (const k of books) if (k !== "epictetus") engine.setBook(k, false);
+  for (const k of books) if (k !== "walden") engine.setBook(k, false);
   const again = make(JSON.parse(JSON.stringify(engine.state)));
   for (let i = 0; i < 12; i++) {
-    assert.ok(workOf(again.challenge("youtube")).every((k) => k === "epictetus"));
-    assert.ok(workOf(again.swap("youtube")).every((k) => k === "epictetus"));
+    assert.ok(workOf(again.challenge("youtube")).every((k) => k === "walden"));
+    assert.ok(workOf(again.swap("youtube")).every((k) => k === "walden"));
     open(again, "youtube");
     again.endPass("youtube");
   }
@@ -216,9 +216,9 @@ test("without own quotes and books the whole pack is used until either is back",
   assert.equal(engine.usesFallback(), false);
   assert.equal(textOf(engine.challenge("instagram")), "Back again");
   engine.removeQuote(engine.state.quotes[0].id);
-  engine.setBook("epictetus", true);
+  engine.setBook("walden", true);
   assert.equal(engine.usesFallback(), false);
-  assert.deepEqual(new Set(workOf(engine.swap("instagram"))), new Set(["epictetus"]));
+  assert.deepEqual(new Set(workOf(engine.swap("instagram"))), new Set(["walden"]));
 });
 
 test("turning a book off replaces a waiting passage, unless its gate is open", () => {
@@ -227,28 +227,28 @@ test("turning a book off replaces a waiting passage, unless its gate is open", (
   const hidden = engine.challenge("instagram");
   const length = effort(textOf(hidden));
   for (const k of books) if (k !== "kjv") engine.setBook(k, false, ["youtube"]);
-  engine.setBook("epictetus", true, ["youtube"]);
+  engine.setBook("walden", true, ["youtube"]);
   engine.setBook("kjv", false, ["youtube"]);
   assert.equal(engine.challenge("youtube").id, shown.id);
   const now = engine.challenge("instagram");
-  assert.ok(workOf(now).every((k) => k === "epictetus"));
+  assert.ok(workOf(now).every((k) => k === "walden"));
   assert.ok(effort(textOf(now)) >= length);
-  assert.ok(workOf(engine.swap("youtube")).every((k) => k === "epictetus"));
+  assert.ok(workOf(engine.swap("youtube")).every((k) => k === "walden"));
 });
 
 test("a removed book is never picked, also after a restart; other choices stay", () => {
-  const { engine, make } = setup({ booksOff: ["analects"], quotes: [{ id: "own:1", text: "Mine", source: "", tags: [] }] });
+  const { engine, make } = setup({ booksOff: ["pascal"], quotes: [{ id: "own:1", text: "Mine", source: "", tags: [] }] });
   assert.deepEqual(engine.state.booksRemoved, [], "data from before this choice existed");
-  for (const k of books) if (!["epictetus", "analects"].includes(k)) engine.removeBook(k);
+  for (const k of books) if (!["walden", "pascal"].includes(k)) engine.removeBook(k);
   const again = make(JSON.parse(JSON.stringify(engine.state)));
-  assert.ok(again.isBookRemoved("kjv") && !again.isBookRemoved("analects") && !again.isBookOn("analects"));
+  assert.ok(again.isBookRemoved("kjv") && !again.isBookRemoved("pascal") && !again.isBookOn("pascal"));
   for (let i = 0; i < 12; i++) {
-    assert.ok(workOf(again.challenge("youtube")).every((k) => k === "epictetus" || k === "own"));
+    assert.ok(workOf(again.challenge("youtube")).every((k) => k === "walden" || k === "own"));
     open(again, "youtube");
     again.endPass("youtube");
   }
   again.setBook(null, true);
-  assert.ok(again.isBookOn("analects") && again.isBookRemoved("kjv"), "the switch for all books leaves removed ones alone");
+  assert.ok(again.isBookOn("pascal") && again.isBookRemoved("kjv"), "the switch for all books leaves removed ones alone");
   assert.throws(() => again.setBook("kjv", true), /not on the list/);
   assert.throws(() => again.removeBook("kjv"), /not on the list/);
   assert.equal(again.state.quotes.length, 1);
@@ -257,21 +257,21 @@ test("a removed book is never picked, also after a restart; other choices stay",
 test("restoring brings removed books back switched on and keeps other switches", () => {
   const { engine } = setup();
   engine.setBook("kjv", false);
-  engine.setBook("epictetus", false);
+  engine.setBook("walden", false);
   engine.removeBook("kjv");
   engine.removeBook("aurelius");
   engine.restoreBooks();
   assert.deepEqual(engine.state.booksRemoved, []);
   assert.ok(engine.isBookOn("kjv") && engine.isBookOn("aurelius"));
-  assert.equal(engine.isBookOn("epictetus"), false);
+  assert.equal(engine.isBookOn("walden"), false);
 });
 
 test("all books can only be removed with an own quote; without one left the pack is a fallback", () => {
   const { engine } = setup();
   assert.throws(() => engine.removeBook(null), /Add a quote of your own/);
   assert.deepEqual(engine.state.booksRemoved, []);
-  engine.setBook("epictetus", false);
-  for (const k of books) if (!["epictetus", "kjv"].includes(k)) engine.removeBook(k);
+  engine.setBook("walden", false);
+  for (const k of books) if (!["walden", "kjv"].includes(k)) engine.removeBook(k);
   assert.throws(() => engine.removeBook("kjv"), /Add a quote/, "a book that is off does not count as usable");
   engine.saveQuote({ text: "Only this one" });
   engine.removeBook(null);
@@ -290,8 +290,8 @@ test("removing a book replaces its waiting passage", () => {
   engine.challenge("youtube");
   engine.challenge("instagram");
   const shown = engine.state.pending.instagram.id;
-  for (const k of books) if (k !== "epictetus") engine.removeBook(k, ["instagram"]);
-  assert.ok(workOf(engine.challenge("youtube")).every((k) => k === "epictetus"));
+  for (const k of books) if (k !== "walden") engine.removeBook(k, ["instagram"]);
+  assert.ok(workOf(engine.challenge("youtube")).every((k) => k === "walden"));
   assert.equal(engine.challenge("instagram").id, shown);
 });
 
@@ -299,18 +299,51 @@ test("saved data naming books that left the pack is cleaned up", () => {
   const gone = (id) => ({ id, text: "Old words", source: "Gone" });
   const pending = (parts, verifiedAt = null) => ({ id: "p", day: "2026-05-05", parts, verifiedAt });
   const { engine, make } = setup({
-    booksOff: ["tao", "kjv"], booksRemoved: ["dhammapada", "analects"],
-    recent: ["tao:8.1", "own:1", "dhammapada:1", "epictetus:8"],
-    pending: { youtube: pending([gone("tao:8.1")]), instagram: pending([gone("dhammapada:1"), gone("own:1")]) },
+    booksOff: ["tao", "epictetus", "kjv"], booksRemoved: ["dhammapada", "analects", "aurelius"],
+    recent: ["tao:8.1", "own:1", "epictetus:8", "analects:1.1", "pascal:10"],
+    pending: { youtube: pending([gone("epictetus:8")]), instagram: pending([gone("analects:1.1"), gone("own:1")]) },
   });
-  assert.deepEqual([engine.state.booksOff, engine.state.booksRemoved, engine.state.recent], [["kjv"], ["analects"], ["own:1", "epictetus:8"]]);
+  assert.deepEqual([engine.state.booksOff, engine.state.booksRemoved, engine.state.recent], [["kjv"], ["aurelius"], ["own:1", "pascal:10"]]);
+  assert.deepEqual(engine.state.pending, {});
   for (const site of ["youtube", "instagram"]) {
-    assert.ok(workOf(engine.challenge(site)).every((k) => ["aurelius", "epictetus", "imitation"].includes(k)));
+    assert.ok(workOf(engine.challenge(site)).every((k) => ["imitation", "bennett", "walden", "pascal"].includes(k)));
     open(engine, site);
   }
   engine.restoreBooks();
-  assert.ok(books.length === 5 && !books.includes("tao") && !books.includes("dhammapada"));
-  assert.ok(make(JSON.parse(JSON.stringify(engine.state))).isBookOn("analects"));
+  assert.deepEqual(books, ["kjv", "aurelius", "imitation", "bennett", "walden", "pascal"]);
+  assert.ok(make(JSON.parse(JSON.stringify(engine.state))).isBookOn("aurelius"));
+});
+
+test("books added by an update start on, unless every book was off or removed", () => {
+  const old = ["kjv", "aurelius", "epictetus", "analects", "imitation"]; // the pack before booksKnown was stored
+  const added = ["bennett", "walden", "pascal"];
+  const quotes = [{ id: "own:1", text: "Mine", source: "", tags: [] }];
+  const on = (engine) => books.filter((k) => engine.isBookOn(k));
+  const cases = [
+    [undefined, books],
+    [{ quotes }, books],
+    [{ quotes, booksOff: ["kjv"], booksRemoved: ["aurelius"] }, ["imitation", ...added]],
+    [{ quotes, booksOff: old.filter((k) => k !== "epictetus") }, added], // only a book that left was on
+    [{ quotes, booksOff: old }, []],
+    [{ quotes, booksRemoved: old }, []],
+    [{ quotes, booksOff: old.slice(0, 2), booksRemoved: old.slice(2) }, []],
+    [{ booksOff: old }, []], // the last own quote was deleted
+  ];
+  for (const [state, expected] of cases) {
+    const { engine, make } = setup(state);
+    assert.deepEqual(on(engine), expected, JSON.stringify(state));
+    assert.ok(added.every((k) => !engine.isBookRemoved(k)), "new books are on the list");
+    const again = make(JSON.parse(JSON.stringify(engine.state)));
+    assert.deepEqual(on(again), expected, "the rule runs once");
+    assert.deepEqual(again.state.booksOff, engine.state.booksOff);
+  }
+  // Later choices are kept, and a later update follows the same rule.
+  const { engine, make } = setup({ quotes, booksOff: old });
+  engine.setBook("walden", true);
+  assert.deepEqual(on(make(JSON.parse(JSON.stringify(engine.state)))), ["walden"]);
+  const known = books.filter((k) => k !== "pascal");
+  assert.equal(setup({ quotes, booksOff: known, booksKnown: known }).engine.isBookOn("pascal"), false);
+  assert.equal(setup({ quotes, booksOff: known.slice(1), booksKnown: known }).engine.isBookOn("pascal"), true);
 });
 
 test("an update that takes the only usable books away falls back to the rest of the pack", () => {

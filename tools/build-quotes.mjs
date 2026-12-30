@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { effort } from "../extension/lib/text.js";
-import { PARSERS, body, sentences } from "./parse-sources.mjs";
+import { PARSERS, WALDEN, body, sentences } from "./parse-sources.mjs";
 
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const works = JSON.parse(await readFile(path("tools/works.json"), "utf8"));
@@ -33,12 +33,14 @@ function resolve(units, ref) {
   return { text, place };
 }
 
+const paragraph = (p) => `${p.includes("-") ? "paragraphs" : "paragraph"} ${p.split(".")[1]}`;
 const LABELS = {
   kjv: (p) => p,
   aurelius: (p) => `Book ${p.split(".")[0]}, section ${p.split(".")[1]}`,
-  epictetus: (p) => `Chapter ${p}`,
-  analects: (p) => `Book ${p.split(".")[0]}, chapter ${p.split(".")[1]}`,
   imitation: (p) => `Book ${p.split(".")[0]}, chapter ${p.split(".")[1]}, section ${p.split(".")[2]}`,
+  bennett: (p) => `Chapter ${p.split(".")[0]}, ${paragraph(p)}`,
+  walden: (p) => `“${WALDEN[p.split(".")[0] - 1]}”, ${paragraph(p)}`,
+  pascal: (p) => `Fragment ${p}`,
 };
 
 const out = { works: {}, quotes: [] };
@@ -60,10 +62,7 @@ for (const [key, work] of Object.entries(works)) {
     sha256: createHash("sha256").update(raw).digest("hex"),
   };
   for (const ref of selections[key]) {
-    const { text: found, place } = resolve(units, ref);
-    let text = found;
-    // Legge opens a quotation mark for every numbered paragraph of one speech.
-    if (key === "analects") text = text.replace(/(?<=[.?!])' '(?=[A-Z])/g, " ").replace(/(?<=[.?!] )'(?=[A-Z])/g, "");
+    const { text, place } = resolve(units, ref);
     out.quotes.push({ id: `${key}:${ref}`, work: key, ref: LABELS[key](place).replace(/(\d)-(\d)/g, "$1–$2"), text });
   }
 }

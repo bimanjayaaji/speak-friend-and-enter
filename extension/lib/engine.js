@@ -9,6 +9,9 @@ import { DEFAULT_SITES, domainCovers, findSite, parseDomain } from "./urls.js";
 // A typed quote opens the time picker for this long, so passes cannot be saved up.
 export const PICKER_LIFETIME = 10 * MINUTE;
 
+// The books an install knew before `booksKnown` was stored.
+const FIRST_BOOKS = ["kjv", "aurelius", "epictetus", "analects", "imitation"];
+
 export const emptyState = () => ({
   sites: structuredClone(DEFAULT_SITES),
   passes: {}, // siteId -> pass
@@ -18,6 +21,7 @@ export const emptyState = () => ({
   quotes: [],
   booksOff: [], // keys of starter-pack books the gate must not pick from
   booksRemoved: [], // keys of books taken off the list in settings
+  booksKnown: null, // keys of the books in the pack when this was saved, to notice new ones
 });
 
 export class UserError extends Error {}
@@ -31,7 +35,20 @@ export class Engine {
     this.works = starter.works;
     this.starter = starter.quotes.map((q) => toEntry({ id: q.id, text: q.text, work: q.work, source: this.#citation(q) }));
     this.#indexOwn();
+    this.#meetNewBooks(Object.keys(state).length > 0);
     this.#forgetMissingBooks();
+  }
+
+  /**
+   * Books an update added start switched on, unless the owner had every book off or
+   * removed. Runs before the clean-up, which forgets the choices for missing books.
+   */
+  #meetNewBooks(installed) {
+    const s = this.state;
+    const books = Object.keys(this.works);
+    const known = s.booksKnown ?? (installed ? FIRST_BOOKS : books);
+    if (!known.some((key) => this.isBookOn(key))) s.booksOff = [...s.booksOff, ...books.filter((k) => !known.includes(k))];
+    s.booksKnown = books;
   }
 
   /** Saved data may still name books or passages that an update took out of the pack. */

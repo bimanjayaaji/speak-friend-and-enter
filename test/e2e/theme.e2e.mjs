@@ -101,7 +101,7 @@ try {
   const PAGES = { gate: gate("https://www.instagram.com/"), popup: `${base}popup/popup.html`, settings: `${base}options/options.html` };
   const settings = await b.tab();
   await b.go(PAGES.settings);
-  await b.until("settings", () => b.run(`return document.querySelectorAll("#works li").length === 5`));
+  await b.until("settings", () => b.run(`return document.querySelectorAll("#works li").length === 6`));
 
   await check("without a choice the pages and the selected option follow Firefox", async () => {
     await b.until("dark", async () => (await chosen()) === "dark,true" && (await look()).background === BG.dark);
@@ -213,12 +213,12 @@ try {
   await check("settings: readable in both, with disabled controls, switches, open forms and the import help", async () => {
     await b.use(settings);
     await b.go(PAGES.settings);
-    for (const book of ["kjv", "aurelius", "epictetus", "analects"]) {
+    for (const book of ["kjv", "aurelius", "imitation", "bennett", "walden"]) {
       await b.until(book, () => b.run(`return document.querySelector("#book-" + arguments[0])?.checked`, book));
       await b.click(`#book-${book}`);
       await b.until(`${book} off`, () => b.run(`return !document.querySelector("#book-" + arguments[0]).checked`, book));
     }
-    await b.until("disabled", () => b.run(`return document.querySelector("#book-imitation").disabled && document.querySelector("#remove-imitation").disabled`));
+    await b.until("disabled", () => b.run(`return document.querySelector("#book-pascal").disabled && document.querySelector("#remove-pascal").disabled`));
     writeFileSync(`${WORK}/bad.json`, "[1,");
     await b.type("#file", `${WORK}/bad.json`);
     await b.until("import error", () => b.run(`return document.querySelector("#report .error") !== null && document.querySelector("#import-help").open`));

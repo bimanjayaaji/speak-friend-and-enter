@@ -41,7 +41,7 @@ try {
   const settings = await b.newTab();
   await b.use(settings);
   await b.go(`${base}options/options.html`);
-  await b.until("switches", async () => Object.keys(await switches()).length === 6);
+  await b.until("switches", async () => Object.keys(await switches()).length === 7);
 
   await check("all books start on, and all cannot be turned off without an own quote", async () => {
     const all = await switches();
@@ -50,15 +50,15 @@ try {
   });
 
   await check("the last book cannot be turned off, and the page says why", async () => {
-    for (const key of ["kjv", "aurelius", "epictetus", "imitation"]) {
+    for (const key of ["kjv", "aurelius", "imitation", "bennett", "walden"]) {
       await b.click(`#book-${key}`);
       await stateOf(key, false);
       assert((await b.run("return document.activeElement.id")) === `book-${key}`, "focus lost");
     }
     const now = await switches();
-    assert(now.analects[0] === true && now.analects[1] === true && now.all[0] === "mixed", JSON.stringify(now));
-    assert(await b.run(`return document.querySelector("#why-analects").checkVisibility() && document.querySelector("#remove-analects").disabled && !document.querySelector("#remove-kjv").disabled`), "no explanation in the row");
-    const reply = await b.runAsync(`return browser.runtime.sendMessage({ type: "books:set", key: "analects", on: false })`);
+    assert(now.pascal[0] === true && now.pascal[1] === true && now.all[0] === "mixed", JSON.stringify(now));
+    assert(await b.run(`return document.querySelector("#why-pascal").checkVisibility() && document.querySelector("#remove-pascal").disabled && !document.querySelector("#remove-kjv").disabled`), "no explanation in the row");
+    const reply = await b.runAsync(`return browser.runtime.sendMessage({ type: "books:set", key: "pascal", on: false })`);
     assert(!reply.ok && /Add a quote of your own/.test(reply.error), JSON.stringify(reply));
   });
 
@@ -66,7 +66,7 @@ try {
     await b.use(gate);
     await visit(YT);
     for (let i = 0; i < 5; i++) {
-      assert(/^(Confucius, The Analects[^|]*( \| )?)+$/.test(await sources()), await sources());
+      assert(/^(Blaise Pascal, Pensées[^|]*( \| )?)+$/.test(await sources()), await sources());
       const before = await quote();
       await b.click("#swap");
       await b.until("another quote", async () => (await quote()) !== before);
@@ -76,14 +76,14 @@ try {
   await check("a gate already open keeps its quote; “Different quote” follows the setting", async () => {
     const before = await quote();
     await b.use(settings);
-    await b.click("#book-epictetus");
-    await stateOf("epictetus", true);
-    await b.click("#book-analects");
-    await stateOf("analects", false);
+    await b.click("#book-walden");
+    await stateOf("walden", true);
+    await b.click("#book-pascal");
+    await stateOf("pascal", false);
     await b.use(gate);
     assert((await quote()) === before, "the open gate changed");
     await b.click("#swap");
-    await b.until("Epictetus", async () => /^Epictetus/.test(await sources()));
+    await b.until("Thoreau", async () => /^Henry David Thoreau/.test(await sources()));
   });
 
   await check("a quote waiting for a closed gate is replaced when its book is turned off", async () => {
@@ -92,8 +92,8 @@ try {
     await b.use(settings);
     await b.click("#book-aurelius");
     await stateOf("aurelius", true);
-    await b.click("#book-epictetus");
-    await stateOf("epictetus", false);
+    await b.click("#book-walden");
+    await stateOf("walden", false);
     await b.use(gate);
     await visit(YT);
     assert(/^Marcus Aurelius/.test(await sources()), await sources());
@@ -126,7 +126,7 @@ try {
     await visit(`${YT}feed/x`);
     await sources();
     await b.click("#swap");
-    await b.until("a pack passage", async () => /Translated by|King James/.test(await sources()));
+    await b.until("a pack passage", async () => /Translated by|King James|Original English/.test(await sources()));
   });
 
   await check("the choice survives reloading the add-on", async () => {
@@ -138,9 +138,9 @@ try {
     await b.until("example.com", async () => (await b.url()).startsWith("https://example.com"));
     await b.install(`${ROOT}extension`);
     await b.go(`${base}options/options.html`);
-    await b.until("switches", async () => Object.keys(await switches()).length === 6);
+    await b.until("switches", async () => Object.keys(await switches()).length === 7);
     const now = await switches();
-    assert(now.kjv[0] === true && now.analects[0] === false && now.all[0] === "mixed", JSON.stringify(now));
+    assert(now.kjv[0] === true && now.pascal[0] === false && now.all[0] === "mixed", JSON.stringify(now));
   });
 
   // ---- removing. Now: the Bible on, all others off, no own quote.
@@ -162,12 +162,12 @@ try {
 
   await check("a removed book leaves the list and the focus moves to the next one", async () => {
     await b.click("#remove-aurelius");
-    await listIs("kjv,epictetus,analects,imitation");
-    await focused("remove-epictetus");
+    await listIs("kjv,imitation,bennett,walden,pascal");
+    await focused("remove-imitation");
     assert(await visible("restore-books"), "no way to restore");
-    await b.type("#remove-imitation", KEYS.enter); // from the keyboard; the last row, so the focus goes up
-    await listIs("kjv,epictetus,analects");
-    await focused("remove-analects");
+    await b.type("#remove-pascal", KEYS.enter); // from the keyboard; the last row, so the focus goes up
+    await listIs("kjv,imitation,bennett,walden");
+    await focused("remove-walden");
     await look("books-last");
   });
 
@@ -176,17 +176,17 @@ try {
     await b.until("example.com", async () => (await b.url()).startsWith("https://example.com"));
     await b.install(`${ROOT}extension`);
     await b.go(`${base}options/options.html`);
-    await listIs("kjv,epictetus,analects");
+    await listIs("kjv,imitation,bennett,walden");
     const now = await switches();
-    assert(now.kjv[0] === true && now.analects[0] === false, JSON.stringify(now));
+    assert(now.kjv[0] === true && now.walden[0] === false, JSON.stringify(now));
   });
 
   await check("restoring brings removed books back switched on and leaves the rest", async () => {
     await b.click("#restore-books");
-    await listIs("kjv,aurelius,epictetus,analects,imitation");
+    await listIs("kjv,aurelius,imitation,bennett,walden,pascal");
     await focused("all-books");
     const now = await switches();
-    assert(now.aurelius[0] && now.imitation[0] && !now.analects[0], JSON.stringify(now));
+    assert(now.aurelius[0] && now.pascal[0] && !now.walden[0], JSON.stringify(now));
     assert(!(await visible("restore-books")), "restore still shown");
   });
 
@@ -213,17 +213,17 @@ try {
     await visit(YT);
     await sources();
     await b.click("#swap");
-    await b.until("a pack passage", async () => /Translated by|King James/.test(await sources()));
-    assert(/Translated by|King James/.test(await sources()), await sources());
+    await b.until("a pack passage", async () => /Translated by|King James|Original English/.test(await sources()));
+    assert(/Translated by|King James|Original English/.test(await sources()), await sources());
   });
 
   await check("narrow and dark settings do not overflow", async () => {
     await b.go(`${base}options/options.html`);
     await b.until("restore control", () => visible("restore-books"));
     await b.click("#restore-books");
-    await listIs("kjv,aurelius,epictetus,analects,imitation");
+    await listIs("kjv,aurelius,imitation,bennett,walden,pascal");
     await b.click("#remove-kjv");
-    await b.click("#book-analects");
+    await b.click("#book-pascal");
     await b.chrome(`Services.prefs.setIntPref("layout.css.prefers-color-scheme.content-override", 0)`);
     await b.size(450, 900);
     await b.until("mixed", async () => (await switches()).all[0] === "mixed");

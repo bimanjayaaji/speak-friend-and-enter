@@ -1,7 +1,8 @@
 {
   "kjv": { "gutenberg": 10, "title": "The Bible", "edition": "King James Version, Project Gutenberg eBook #10" },
   "aurelius": { "gutenberg": 15877, "author": "Marcus Aurelius", "title": "Thoughts (Meditations)", "edition": "Translated by George Long, Project Gutenberg eBook #15877" },
-  "epictetus": { "gutenberg": 45109, "author": "Epictetus", "title": "The Enchiridion", "edition": "Translated by Thomas W. Higginson, Project Gutenberg eBook #45109" },
-  "analects": { "gutenberg": 3330, "author": "Confucius", "title": "The Analects", "edition": "Translated by James Legge, The Chinese Classics, Project Gutenberg eBook #3330" },
-  "imitation": { "gutenberg": 1653, "author": "Thomas à Kempis", "title": "The Imitation of Christ", "edition": "Translated by William Benham, Project Gutenberg eBook #1653" }
+  "imitation": { "gutenberg": 1653, "author": "Thomas à Kempis", "title": "The Imitation of Christ", "edition": "Translated by William Benham, Project Gutenberg eBook #1653" },
+  "bennett": { "gutenberg": 2274, "author": "Arnold Bennett", "title": "How to Live on 24 Hours a Day", "edition": "Original English text, Project Gutenberg eBook #2274" },
+  "walden": { "gutenberg": 205, "author": "Henry David Thoreau", "title": "Walden", "edition": "Original English text, Project Gutenberg eBook #205" },
+  "pascal": { "gutenberg": 18269, "author": "Blaise Pascal", "title": "Pensées", "edition": "Translated by W. F. Trotter, Project Gutenberg eBook #18269" }
 }
